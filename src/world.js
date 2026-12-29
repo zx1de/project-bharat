@@ -292,6 +292,20 @@ function facadeTexture(base, accent, cols, floors, shutter) {
   });
 }
 
+// Striped canvas awning for shop fronts
+function awningTexture(c1, c2) {
+  return canvasTex(128, 32, (g, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = i % 2 === 0 ? c1 : c2;
+      g.fillRect(i * 16, 0, 16, h);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.16)';
+    for (let i = 0; i < 70; i++) {
+      g.fillRect((i * 37) % w, (i * 13) % h, 4, 2);
+    }
+  });
+}
+
 function addSign(scene, hi, en, bg, fg, x, y, z, w, h, rotY) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(w, h),
@@ -308,8 +322,9 @@ function building(scene, colliders, o) {
   const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2;
   const floors = Math.max(1, Math.round(o.h / 2.8));
   const cols = Math.max(2, Math.round(w / 2.3));
-  const side = new THREE.MeshLambertMaterial({
-    map: facadeTexture(o.base, o.accent || '#6a5c4c', cols, floors, !!o.shutter),
+  const facadeTex = facadeTexture(o.base, o.accent || '#6a5c4c', cols, floors, !!o.shutter);
+  const side = new THREE.MeshStandardMaterial({
+    map: facadeTex, bumpMap: facadeTex, bumpScale: 0.45, roughness: 0.88, metalness: 0,
   });
   const roof = lam('#4d453e');
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, o.h, d), [side, side, roof, roof, side, side]);
@@ -359,6 +374,50 @@ function building(scene, colliders, o) {
   const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, o.h, 6), lam('#4a4742'));
   pipe.position.set(o.x0 + 0.28, o.h / 2, frontZ + faceDir * 0.09);
   scene.add(pipe);
+
+  // shop awning under the cornice on shuttered buildings
+  if (o.shutter) {
+    const rndA = makeRand(o.x0 * 31 + o.z1 * 17 + 5);
+    const pal = [['#7a2f2a', '#e4d8bd'], ['#23465a', '#dfd6c0'], ['#3c5238', '#e2d8bf'], ['#6b4a22', '#e6dcc4']];
+    const pc = pal[Math.floor(rndA() * pal.length)];
+    const aw = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.min(w * 0.72, 3.4), 0.05, 0.85),
+      new THREE.MeshStandardMaterial({
+        map: awningTexture(pc[0], pc[1]), roughness: 0.85, metalness: 0, side: THREE.DoubleSide,
+      })
+    );
+    aw.position.set(cx, 2.42, frontZ + faceDir * 0.45);
+    aw.rotation.x = faceDir * 0.32;
+    scene.add(aw);
+  }
+
+  // a small projecting balcony with railing on taller buildings
+  if (floors >= 2 && w >= 5.2) {
+    const rnd3 = makeRand(o.x0 * 13 + o.h * 29 + 3);
+    const bx = cx + (rnd3() - 0.5) * Math.max(0.5, w - 3.2);
+    const by = Math.max(3.9, o.h * 0.58);
+    if (by < o.h - 1.4) {
+      const slabM = lam('#7b7264'), railM = lam('#3a3c40');
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.1, 0.6), slabM);
+      slab.position.set(bx, by, frontZ + faceDir * 0.3); slab.castShadow = true; scene.add(slab);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 0.05), railM);
+      rail.position.set(bx, by + 0.58, frontZ + faceDir * 0.58); scene.add(rail);
+      for (let i = -3; i <= 3; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.56, 0.04), railM);
+        bar.position.set(bx + i * 0.32, by + 0.3, frontZ + faceDir * 0.58); scene.add(bar);
+      }
+      for (const s of [-1, 1]) {
+        const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.58), railM);
+        sideRail.position.set(bx + s * 0.98, by + 0.58, frontZ + faceDir * 0.3); scene.add(sideRail);
+      }
+      if (rnd3() < 0.5) {
+        const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.42), lam(rnd3() < 0.5 ? '#b45a52' : '#d8cfb8'));
+        cloth.position.set(bx + 0.5, by + 0.2, frontZ + faceDir * 0.6);
+        cloth.rotation.y = faceDir > 0 ? 0 : Math.PI;
+        scene.add(cloth);
+      }
+    }
+  }
 }
 
 function pole(scene, colliders, x, z, gy, lamps) {
@@ -478,17 +537,26 @@ export function buildWorld(scene) {
   };
 
   // ---------- ground + roads (procedural gritty surfaces) ----------
-  const groundMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#756c5e', 20, 16, 3) });
+  const groundTex = surfaceTexture('#756c5e', 20, 16, 3);
+  const groundMat = new THREE.MeshStandardMaterial({
+    map: groundTex, bumpMap: groundTex, bumpScale: 0.4, roughness: 0.92, metalness: 0,
+  });
   wetMats.push(groundMat);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(116, 96), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
 
-  const roadMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#34363b', 17, 2, 5) });
+  const roadTex = surfaceTexture('#34363b', 17, 2, 5);
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: roadTex, bumpMap: roadTex, bumpScale: 0.45, roughness: 0.68, metalness: 0.04, envMapIntensity: 0.4,
+  });
   wetMats.push(roadMat);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(68, 8), roadMat);
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.006, 0); road.receiveShadow = true; scene.add(road);
 
-  const laneMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#3b3d41', 1.2, 4.2, 9) });
+  const laneTex = surfaceTexture('#3b3d41', 1.2, 4.2, 9);
+  const laneMat = new THREE.MeshStandardMaterial({
+    map: laneTex, bumpMap: laneTex, bumpScale: 0.45, roughness: 0.7, metalness: 0.04, envMapIntensity: 0.4,
+  });
   wetMats.push(laneMat);
   const lane = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 16), laneMat);
   lane.rotation.x = -Math.PI / 2; lane.position.set(3.25, 0.008, 12); lane.receiveShadow = true; scene.add(lane);
@@ -497,8 +565,9 @@ export function buildWorld(scene) {
   lane2.rotation.x = -Math.PI / 2; lane2.position.set(-25, 0.008, 11.2); lane2.receiveShadow = true; scene.add(lane2);
 
   const footpath = (x0, x1, z0, z1, seed) => {
-    const mat = new THREE.MeshLambertMaterial({
-      map: paverTexture('#978f81', (x1 - x0) / 1.2, (z1 - z0) / 1.2, seed),
+    const tex = paverTexture('#978f81', (x1 - x0) / 1.2, (z1 - z0) / 1.2, seed);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex, bumpMap: tex, bumpScale: 0.35, roughness: 0.88, metalness: 0,
     });
     wetMats.push(mat);
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, G, z1 - z0), mat);
@@ -510,7 +579,10 @@ export function buildWorld(scene) {
   footpath(-34, 34, -6.5, -4, 23);
 
   // raised loading bay off the north-east footpath (the delivery truck parks here)
-  const bayMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#8a8479', 2.4, 0.55, 57) });
+  const bayTex = surfaceTexture('#8a8479', 2.4, 0.55, 57);
+  const bayMat = new THREE.MeshStandardMaterial({
+    map: bayTex, bumpMap: bayTex, bumpScale: 0.35, roughness: 0.88, metalness: 0,
+  });
   wetMats.push(bayMat);
   const bay = new THREE.Mesh(new THREE.BoxGeometry(4.7, G, 1.0), bayMat);
   bay.position.set(17.15, G / 2, -3.5); bay.receiveShadow = true; scene.add(bay);

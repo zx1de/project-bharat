@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Vehicle, extrudeProfile } from './vehicle.js';
+import { Vehicle, extrudeProfile, carPaint, carGlass } from './vehicle.js';
 import { buildPerson } from './pedestrians.js';
 import { resolveCircle } from './player.js';
 import { signTexture } from './world.js';
@@ -21,10 +21,10 @@ const boxM = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h,
 // Original low-poly police jeep (local forward = +Z)
 function buildJeep() {
   const g = new THREE.Group();
-  const white = new THREE.MeshPhongMaterial({ color: '#eceae2', specular: '#8d8d88', shininess: 46 });
+  const white = carPaint('#eceae2', 0.38, 0.25);
   const trim = lam('#242428');
-  const glass = new THREE.MeshPhongMaterial({ color: '#273843', specular: '#a9c0cc', shininess: 85 });
-  const blueBand = new THREE.MeshPhongMaterial({ color: '#1c3f8f', specular: '#5a6ea0', shininess: 42 });
+  const glass = carGlass();
+  const blueBand = carPaint('#1c3f8f', 0.36, 0.4);
   const pale = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
   const red = new THREE.MeshBasicMaterial({ color: '#c43b2c' });
   const chrome = new THREE.MeshPhongMaterial({ color: '#b9bdc2', specular: '#ffffff', shininess: 70 });

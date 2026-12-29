@@ -43,7 +43,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: !coarse,
   powerPreference: 'high-performance',
 });
-const pixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25);
+const pixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 2);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 // filmic, slightly contrasty response for a gritty street look
@@ -59,6 +59,29 @@ if (SHADOWS) {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a9b4b5');
 scene.fog = new THREE.Fog('#a9b4b5', 28, 72);
+
+// Simple procedural sky/ground reflection map so car paint and glass get real highlights
+function makeEnvMap() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, '#5f7a92');
+  grd.addColorStop(0.4, '#9fb2bd');
+  grd.addColorStop(0.5, '#e4e8dc');
+  grd.addColorStop(0.57, '#726d65');
+  grd.addColorStop(1, '#272421');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 128);
+  const glow = g.createRadialGradient(178, 32, 2, 178, 32, 46);
+  glow.addColorStop(0, 'rgba(255,246,220,0.95)');
+  glow.addColorStop(1, 'rgba(255,246,220,0)');
+  g.fillStyle = glow; g.fillRect(118, 0, 130, 96);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+scene.environment = makeEnvMap();
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 120);
 

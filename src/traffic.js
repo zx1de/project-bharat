@@ -2,7 +2,11 @@ import * as THREE from '../vendor/three.module.min.js';
 import { makeBlobShadow } from './fx.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
-const paint = (c) => new THREE.MeshPhongMaterial({ color: c, specular: '#6e6a63', shininess: 38 });
+const paint = (c) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.4, roughness: 0.36, envMapIntensity: 0.85 });
+const carGlass = () => new THREE.MeshStandardMaterial({
+  color: '#15222a', metalness: 0.15, roughness: 0.08, envMapIntensity: 1.0,
+  transparent: true, opacity: 0.8,
+});
 
 function mesh(geo, mat, x, y, z, parent) {
   const m = new THREE.Mesh(geo, mat);
@@ -16,7 +20,7 @@ const boxM = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h,
 function buildAuto(bodyHex, roofHex) {
   const g = new THREE.Group();
   const body = paint(bodyHex), roofM = paint(roofHex), dark = lam('#262628');
-  const glass = new THREE.MeshPhongMaterial({ color: '#2f4654', specular: '#9fb4c0', shininess: 85 });
+  const glass = carGlass();
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 
@@ -45,7 +49,7 @@ function buildAuto(bodyHex, roofHex) {
 function buildTrafficHatch(bodyHex, roofHex) {
   const g = new THREE.Group();
   const body = paint(bodyHex), dark = paint(roofHex), trim = lam('#2c2c30');
-  const glass = new THREE.MeshPhongMaterial({ color: '#2f4654', specular: '#9fb4c0', shininess: 85 });
+  const glass = carGlass();
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 
@@ -77,7 +81,7 @@ function buildTrafficHatch(bodyHex, roofHex) {
 function buildBus(creamHex, bandHex) {
   const g = new THREE.Group();
   const cream = paint(creamHex), band = paint(bandHex), trim = lam('#2b2b2e');
-  const glass = new THREE.MeshPhongMaterial({ color: '#26363f', specular: '#a9c0cc', shininess: 85 });
+  const glass = carGlass();
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 

@@ -3,8 +3,28 @@ import { resolveCircle } from './player.js';
 import { makeBlobShadow, enableShadows } from './fx.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
-const paint = (c, spec = '#6e6a63', shininess = 42) =>
-  new THREE.MeshPhongMaterial({ color: c, specular: spec, shininess });
+export const carPaint = (c, rough = 0.32, metal = 0.45) => new THREE.MeshStandardMaterial({
+  color: c, metalness: metal, roughness: rough, envMapIntensity: 0.9,
+});
+export const carGlass = () => new THREE.MeshStandardMaterial({
+  color: '#15222a', metalness: 0.15, roughness: 0.08, envMapIntensity: 1.1,
+  transparent: true, opacity: 0.8,
+});
+
+function plateTexture(text) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f1eee2'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = '#161616'; g.lineWidth = 6; g.strokeRect(4, 4, 248, 56);
+  g.fillStyle = '#161616';
+  g.font = '700 40px system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 128, 34);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 // Side-profile shape (points are [z, y], +z = forward) extruded across the width.
 export function extrudeProfile(pts, depth, mat, bevel = 0.045) {
@@ -21,23 +41,32 @@ export function extrudeProfile(pts, depth, mat, bevel = 0.045) {
 }
 
 function makeWheelSet(g, tyreR, tyreW, hubR, positions) {
-  const tyreGeo = new THREE.CylinderGeometry(tyreR, tyreR, tyreW, 16);
+  const tyreGeo = new THREE.CylinderGeometry(tyreR, tyreR, tyreW, 18);
   tyreGeo.rotateZ(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(hubR, hubR, tyreW + 0.012, 12);
+  const rimGeo = new THREE.CylinderGeometry(hubR, hubR, tyreW + 0.008, 14);
   rimGeo.rotateZ(Math.PI / 2);
-  const capGeo = new THREE.CylinderGeometry(hubR * 0.36, hubR * 0.36, tyreW + 0.03, 8);
+  const spokeGeo = new THREE.BoxGeometry(tyreW + 0.035, hubR * 1.7, hubR * 0.34);
+  const capGeo = new THREE.CylinderGeometry(hubR * 0.36, hubR * 0.36, tyreW + 0.055, 10);
   capGeo.rotateZ(Math.PI / 2);
-  const tyreMat = lam('#1b1b1d');
-  const rimMat = new THREE.MeshPhongMaterial({ color: '#b6bac0', specular: '#e8e8e8', shininess: 60 });
-  const capMat = lam('#4f5257');
+  const tyreMat = new THREE.MeshStandardMaterial({ color: '#141415', roughness: 0.92, metalness: 0 });
+  const rimDark = new THREE.MeshStandardMaterial({ color: '#363a3f', metalness: 0.8, roughness: 0.4, envMapIntensity: 0.8 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.85, roughness: 0.2, envMapIntensity: 1.1 });
+  const capMat = new THREE.MeshStandardMaterial({ color: '#555a60', metalness: 0.7, roughness: 0.35 });
   return positions.map(([x, z]) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, tyreR, z);
     g.add(pivot);
     const w = new THREE.Mesh(tyreGeo, tyreMat);
     pivot.add(w);
-    w.add(new THREE.Mesh(rimGeo, rimMat));
-    w.add(new THREE.Mesh(capGeo, capMat));
+    w.add(new THREE.Mesh(rimGeo, rimDark));
+    const spokes = new THREE.Group();
+    for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(spokeGeo, rimMat);
+      sp.rotation.x = (i / 5) * Math.PI * 2;
+      spokes.add(sp);
+    }
+    spokes.add(new THREE.Mesh(capGeo, capMat));
+    w.add(spokes);
     return { pivot, mesh: w };
   });
 }
@@ -45,78 +74,121 @@ function makeWheelSet(g, tyreR, tyreW, hubR, positions) {
 // Original low-poly hatchback. Local forward = +Z, driver side = -X (right-hand drive).
 function buildHatchback() {
   const g = new THREE.Group();
-  const bodyMat = paint('#b0432c');
-  const trim = lam('#232326'), dark = lam('#3a2622');
-  const glass = new THREE.MeshPhongMaterial({ color: '#2f4654', specular: '#9fb4c0', shininess: 85 });
-  const lampF = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
-  const lampR = new THREE.MeshBasicMaterial({ color: '#c43b2c' });
-  const chrome = new THREE.MeshPhongMaterial({ color: '#b9bdc2', specular: '#ffffff', shininess: 70 });
+  const bodyMat = carPaint('#a8432e');
+  const trim = lam('#1c1c1f');
+  const plastic = new THREE.MeshStandardMaterial({ color: '#212124', metalness: 0.2, roughness: 0.7, envMapIntensity: 0.5 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#c8ccd1', metalness: 0.9, roughness: 0.18, envMapIntensity: 1.2 });
+  const glass = carGlass();
+  const lampF = new THREE.MeshBasicMaterial({ color: '#fff0c0' });
+  const amber = new THREE.MeshBasicMaterial({ color: '#ffb14a' });
+  const lampR = new THREE.MeshBasicMaterial({ color: '#c4372b' });
+  const inter = lam('#1a1817'), seatMat = lam('#2a2320');
+  const mirrorGlass = new THREE.MeshStandardMaterial({ color: '#9fb6c4', metalness: 0.9, roughness: 0.08, envMapIntensity: 1.2 });
 
   const B = (w, h, d, mat, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z); g.add(m); return m;
   };
 
-  // sculpted main shell (bonnet, cabin, hatch, sills)
-  const shell = extrudeProfile([
-    [-1.78, 0.36], [-1.80, 0.74], [-1.70, 1.04], [-1.56, 1.38], [-1.34, 1.51],
-    [-0.10, 1.54], [0.28, 1.49], [0.92, 1.03], [1.66, 0.89], [1.80, 0.78],
-    [1.82, 0.52], [1.74, 0.36],
-  ], 1.34, bodyMat, 0.055);
-  g.add(shell);
+  // lower body shell (full width, up to the shoulder line)
+  const lower = extrudeProfile([
+    [-1.78, 0.34], [-1.84, 0.52], [-1.82, 0.76], [-1.70, 0.92],
+    [1.64, 0.92], [1.80, 0.80], [1.86, 0.56], [1.76, 0.34],
+  ], 1.36, bodyMat, 0.05);
+  g.add(lower);
 
-  // dark lower sill + dark roof strip
-  B(1.46, 0.16, 2.7, trim, 0, 0.4, 0);
-  B(1.16, 0.035, 0.95, dark, 0, 1.55, -0.32);
+  // narrower tapered cabin sitting on the shoulder line
+  const cabin = extrudeProfile([
+    [-1.64, 0.92], [-1.56, 1.40], [-1.36, 1.52], [-0.10, 1.55],
+    [0.26, 1.49], [0.66, 1.38], [0.98, 0.92],
+  ], 1.14, bodyMat, 0.045);
+  g.add(cabin);
 
-  // glass: slanted windshield, rear hatch glass, side windows
-  const ws = B(1.22, 0.03, 0.79, glass, 0, 1.25, 0.60); ws.rotation.x = 0.62;
-  const rh = B(1.16, 0.03, 0.58, glass, 0, 1.23, -1.60); rh.rotation.x = -0.91;
+  // glass: slanted windshield, rear hatch and side windows
+  const ws = B(1.0, 0.03, 0.55, glass, 0, 1.2, 0.84); ws.rotation.x = 1.06;
+  const rh = B(0.98, 0.03, 0.48, glass, 0, 1.25, -1.48); rh.rotation.x = -1.13;
   for (const s of [-1, 1]) {
-    B(0.025, 0.32, 0.5, glass, s * 0.729, 1.26, 0.06);
-    B(0.025, 0.32, 0.62, glass, s * 0.729, 1.26, -0.68);
-    B(0.03, 0.36, 0.05, trim, s * 0.732, 1.26, -0.27);
-    B(0.03, 0.36, 0.08, trim, s * 0.732, 1.26, -1.03);
-    // mirrors on stalks
-    B(0.02, 0.03, 0.1, trim, s * 0.74, 1.14, 0.62);
-    const mir = B(0.09, 0.1, 0.05, bodyMat, s * 0.8, 1.15, 0.62); mir.rotation.y = s * 0.2;
-    // door handles
-    B(0.025, 0.035, 0.14, trim, s * 0.735, 1.02, 0.12);
-    B(0.025, 0.035, 0.14, trim, s * 0.735, 1.02, -0.56);
-    // fender flares
-    B(0.12, 0.14, 0.86, trim, s * 0.71, 0.68, 1.12);
-    B(0.12, 0.14, 0.86, trim, s * 0.71, 0.68, -1.15);
+    B(0.025, 0.34, 0.56, glass, s * 0.615, 1.2, 0.1);
+    B(0.025, 0.34, 0.72, glass, s * 0.615, 1.2, -0.72);
+    B(0.032, 0.38, 0.07, trim, s * 0.617, 1.2, -0.33);
+    B(0.032, 0.38, 0.09, trim, s * 0.617, 1.2, -1.13);
   }
-  // roof rails
-  B(0.05, 0.05, 1.12, trim, 0.5, 1.58, -0.32);
-  B(0.05, 0.05, 1.12, trim, -0.5, 1.58, -0.32);
+  // windshield wipers
+  for (const s of [-1, 1]) {
+    const wip = B(0.34, 0.02, 0.02, trim, s * 0.24, 1.02, 1.07); wip.rotation.z = s * 0.25;
+  }
 
-  // bumpers, grille, lamps, plate
-  B(1.48, 0.22, 0.2, trim, 0, 0.5, 1.82);
-  B(1.48, 0.22, 0.2, trim, 0, 0.5, -1.82);
-  B(0.78, 0.14, 0.05, trim, 0, 0.72, 1.855);
-  B(0.62, 0.03, 0.06, chrome, 0, 0.76, 1.86);
-  B(0.62, 0.03, 0.06, chrome, 0, 0.69, 1.86);
-  B(0.3, 0.15, 0.07, lampF, 0.49, 0.83, 1.815);
-  B(0.3, 0.15, 0.07, lampF, -0.49, 0.83, 1.815);
-  B(0.26, 0.16, 0.07, lampR, 0.5, 0.88, -1.79);
-  B(0.26, 0.16, 0.07, lampR, -0.5, 0.88, -1.79);
-  B(0.46, 0.13, 0.03, lam('#e8e2cf'), 0, 0.55, 1.925);
-  B(0.46, 0.13, 0.03, lam('#e8e2cf'), 0, 0.62, -1.925);
+  // wheel arches
+  const archGeo = new THREE.TorusGeometry(0.365, 0.052, 6, 16, Math.PI);
+  archGeo.rotateY(Math.PI / 2);
+  for (const [ax, az] of [[-0.68, 1.1], [0.68, 1.1], [-0.68, -1.15], [0.68, -1.15]]) {
+    const arch = new THREE.Mesh(archGeo, plastic);
+    arch.position.set(ax, 0.31, az);
+    g.add(arch);
+  }
+
+  // dark sill, roof rails, bumpers
+  B(1.44, 0.14, 2.2, plastic, 0, 0.35, 0);
+  B(0.05, 0.05, 1.1, trim, 0.45, 1.58, -0.42);
+  B(0.05, 0.05, 1.1, trim, -0.45, 1.58, -0.42);
+  B(1.5, 0.2, 0.22, plastic, 0, 0.42, 1.78);
+  B(1.5, 0.2, 0.22, plastic, 0, 0.42, -1.83);
+  B(1.34, 0.12, 0.1, bodyMat, 0, 0.62, 1.84);
+  B(1.34, 0.12, 0.1, bodyMat, 0, 0.62, -1.86);
+
+  // grille, lamps, mirrors, handles, door seams, plates
+  B(0.72, 0.15, 0.05, plastic, 0, 0.72, 1.86);
+  B(0.66, 0.025, 0.06, chrome, 0, 0.78, 1.865);
+  B(0.66, 0.025, 0.06, chrome, 0, 0.68, 1.865);
+  for (const s of [-1, 1]) {
+    B(0.32, 0.14, 0.06, trim, s * 0.52, 0.8, 1.8);
+    B(0.26, 0.1, 0.07, lampF, s * 0.52, 0.8, 1.81);
+    B(0.06, 0.1, 0.07, amber, s * 0.73, 0.8, 1.79);
+    B(0.3, 0.12, 0.06, trim, s * 0.54, 0.86, -1.82);
+    B(0.24, 0.12, 0.07, lampR, s * 0.54, 0.86, -1.825);
+    B(0.04, 0.03, 0.1, trim, s * 0.74, 1.0, 0.62);
+    const mir = B(0.11, 0.1, 0.06, bodyMat, s * 0.83, 1.01, 0.6); mir.rotation.y = s * 0.25;
+    const mg = B(0.08, 0.07, 0.012, mirrorGlass, s * 0.845, 1.01, 0.575); mg.rotation.y = s * 0.25;
+    B(0.02, 0.035, 0.15, trim, s * 0.72, 0.94, 0.14);
+    B(0.02, 0.035, 0.15, trim, s * 0.72, 0.94, -0.62);
+    B(0.012, 0.5, 0.014, trim, s * 0.705, 0.65, 0.5);
+    B(0.012, 0.5, 0.014, trim, s * 0.705, 0.65, -0.3);
+  }
+  const plateMat = new THREE.MeshBasicMaterial({ map: plateTexture('NP 04 B 4471') });
+  const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), plateMat);
+  pf.position.set(0, 0.5, 1.9); g.add(pf);
+  const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), plateMat);
+  pr.position.set(0, 0.62, -1.925); pr.rotation.y = Math.PI; g.add(pr);
+
+  // interior silhouettes (seats, dash, steering wheel)
+  B(1.0, 0.04, 1.7, inter, 0, 0.94, -0.3);
+  B(1.02, 0.16, 0.3, inter, 0, 1.0, 0.52);
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 6, 14), inter);
+  sw.position.set(-0.3, 1.08, 0.36); sw.rotation.x = 1.15; g.add(sw);
+  for (const s of [-1, 1]) {
+    const back = B(0.42, 0.46, 0.08, seatMat, s * 0.27, 1.08, -0.34); back.rotation.x = -0.16;
+    B(0.4, 0.1, 0.42, seatMat, s * 0.27, 0.93, -0.24);
+  }
+  B(0.94, 0.42, 0.08, seatMat, 0, 1.06, -1.04);
+  // antenna + exhaust
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.55, 5), trim);
+  ant.position.set(-0.42, 1.85, -1.3); ant.rotation.x = -0.35; g.add(ant);
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.16, 8), chrome);
+  ex.rotation.x = Math.PI / 2; ex.position.set(0.5, 0.35, -1.9); g.add(ex);
 
   // wheels: axle along X, so rotation.x spins them
-  const ws_ = makeWheelSet(g, 0.31, 0.21, 0.185, [[-0.7, 1.1], [0.7, 1.1], [-0.7, -1.15], [0.7, -1.15]]);
+  const wheels = makeWheelSet(g, 0.31, 0.21, 0.185, [[-0.68, 1.1], [0.68, 1.1], [-0.68, -1.15], [0.68, -1.15]]);
 
-  return { group: g, front: [ws_[0].pivot, ws_[1].pivot], spins: ws_.map((w) => w.mesh), paintMat: bodyMat };
+  return { group: g, front: [wheels[0].pivot, wheels[1].pivot], spins: wheels.map((w) => w.mesh), paintMat: bodyMat };
 }
 
 // Original low-poly auto-rickshaw (lighter than the hatchback). Local forward = +Z.
 // Single front wheel, two rear wheels.
 export function buildAuto() {
   const g = new THREE.Group();
-  const green = paint('#1f7d4b', '#7d8d7f', 34), yellow = paint('#e5b722', '#8f8560', 30);
+  const green = carPaint('#1f7d4b', 0.36, 0.35), yellow = carPaint('#e5b722', 0.42, 0.25);
   const dark = lam('#232325'), seatM = lam('#3c2e2a');
-  const glass = new THREE.MeshPhongMaterial({ color: '#a7c4cc', transparent: true, opacity: 0.55, specular: '#ffffff', shininess: 80 });
+  const glass = carGlass();
   const lampF = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const lampR = new THREE.MeshBasicMaterial({ color: '#c43b2c' });
 

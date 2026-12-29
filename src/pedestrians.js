@@ -31,76 +31,91 @@ function makeUmbrella(color) {
 export function buildPerson(look) {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
-  const skin = lam(look.skin), shirt = lam(look.shirt), lower = lam(look.lower), hairM = lam(look.hair);
-  const shoe = lam('#232326');
-  const eye = new THREE.MeshBasicMaterial({ color: 0x140d09 });
-  const capsule = (r, len, mat, radial = 8) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, radial), mat);
-  const cyl = (rt, rb, h, mat, seg = 9) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  const ball = (r, mat, ws = 8, hs = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), mat);
+  const mat = (c, rough = 0.86) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0 });
+  const skin = mat(look.skin, 0.72), shirt = mat(look.shirt, 0.9), lower = mat(look.lower, 0.92), hairM = mat(look.hair, 0.92);
+  const shoe = mat('#1f1f22', 0.55), sole = mat('#615e57', 0.8);
+  const eyeW = mat('#e6dfd2', 0.45), iris = mat('#1a130d', 0.35);
+  const capsule = (r, len, m, radial = 8) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, radial), m);
+  const cyl = (rt, rb, h, m, seg = 9) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
+  const ball = (r, m, ws = 8, hs = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), m);
+  const lathe = (pts, m, seg = 12) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), m);
 
   let legs = null;
   if (look.lowerType === 'pants') {
     const mk = (side) => {
       const p = new THREE.Group();
       p.position.set(side * 0.105, 0.88, 0);
-      const leg = capsule(0.072, 0.56, lower, 8); leg.position.y = -0.38; p.add(leg);
+      const thigh = capsule(0.08, 0.24, lower, 8); thigh.position.y = -0.17; p.add(thigh);
+      const shin = capsule(0.064, 0.27, lower, 8); shin.position.y = -0.54; p.add(shin);
       const ankle = box(0.12, 0.09, 0.15, lower); ankle.position.set(0, -0.72, 0); p.add(ankle);
       const sh = box(0.13, 0.08, 0.25, shoe); sh.position.set(0, -0.84, 0.045); p.add(sh);
-      const toe = ball(0.058, shoe, 6, 5); toe.scale.set(1.05, 0.6, 1.05); toe.position.set(0, -0.85, 0.155); p.add(toe);
+      const toe = ball(0.058, shoe, 7, 5); toe.scale.set(1.05, 0.6, 1.05); toe.position.set(0, -0.85, 0.155); p.add(toe);
+      const so = box(0.135, 0.022, 0.275, sole); so.position.set(0, -0.881, 0.05); p.add(so);
       g.add(p); return p;
     };
     legs = [mk(-1), mk(1)];
-    const hips = cyl(0.175, 0.155, 0.20, lower, 9); hips.scale.z = 0.62; hips.position.y = 0.93; g.add(hips);
-    const torsoH = look.longKurta ? 0.68 : 0.52;
-    const torso = cyl(0.225, 0.17, torsoH, shirt, 10); torso.scale.z = 0.62;
-    torso.position.y = look.longKurta ? 1.13 : 1.17; g.add(torso);
-    const chest = cyl(0.21, 0.23, 0.17, shirt, 10); chest.scale.z = 0.64;
-    chest.position.y = look.longKurta ? 1.38 : 1.4; g.add(chest);
+    const hips = lathe([[0, 0.83], [0.15, 0.835], [0.176, 0.9], [0.172, 0.98], [0, 0.985]], lower, 12);
+    hips.scale.z = 0.64; g.add(hips);
+    const pts = look.longKurta
+      ? [[0, 0.79], [0.185, 0.795], [0.195, 0.98], [0.21, 1.2], [0.228, 1.35], [0.218, 1.42], [0.14, 1.475], [0, 1.49]]
+      : [[0, 0.985], [0.17, 0.99], [0.188, 1.09], [0.205, 1.22], [0.228, 1.35], [0.218, 1.42], [0.14, 1.475], [0, 1.49]];
+    const torso = lathe(pts, shirt, 14); torso.scale.z = 0.64; g.add(torso);
   } else {
-    // saree / long kameez: single tapered lower block
-    const skirt = cyl(0.185, 0.275, 1.06, lower, 10); skirt.scale.z = 0.62; skirt.position.y = 0.53; g.add(skirt);
+    // saree / long kameez: smooth tapered lower block
+    const skirt = lathe([[0, 0.04], [0.24, 0.06], [0.265, 0.55], [0.2, 1.02], [0.185, 1.12], [0, 1.12]], lower, 14);
+    skirt.scale.z = 0.64; g.add(skirt);
     [-1, 1].forEach((s) => {
-      const f = box(0.135, 0.08, 0.22, shoe); f.position.set(s * 0.095, 0.04, 0.09); g.add(f);
+      const f = box(0.135, 0.075, 0.22, shoe); f.position.set(s * 0.095, 0.04, 0.09); g.add(f);
+      const so = box(0.14, 0.02, 0.235, sole); so.position.set(s * 0.095, 0.0, 0.09); g.add(so);
     });
-    const torso = cyl(0.205, 0.165, 0.46, shirt, 10); torso.scale.z = 0.62; torso.position.y = 1.28; g.add(torso);
-    const chest = cyl(0.195, 0.21, 0.15, shirt, 10); chest.scale.z = 0.64; chest.position.y = 1.44; g.add(chest);
+    const torso = lathe([[0, 1.04], [0.175, 1.045], [0.195, 1.16], [0.21, 1.3], [0.215, 1.4], [0.14, 1.47], [0, 1.49]], shirt, 14);
+    torso.scale.z = 0.64; g.add(torso);
   }
 
   const mkArm = (side) => {
     const p = new THREE.Group();
-    p.position.set(side * 0.265, 1.42, 0);
-    const sleeve = capsule(0.06, 0.12, shirt, 8); sleeve.position.y = -0.12; p.add(sleeve);
-    const fore = capsule(0.048, 0.19, skin, 8); fore.position.y = -0.38; p.add(fore);
-    const hand = ball(0.052, skin, 7, 5); hand.scale.set(0.95, 1.1, 0.95); hand.position.y = -0.555; p.add(hand);
-    p.rotation.z = side * 0.06;
+    p.position.set(side * 0.26, 1.42, 0);
+    const sleeve = capsule(0.062, 0.11, shirt, 8); sleeve.position.y = -0.12; p.add(sleeve);
+    const cuff = cyl(0.068, 0.065, 0.05, shirt, 8); cuff.position.y = -0.24; p.add(cuff);
+    const fore = capsule(0.048, 0.19, skin, 8); fore.position.y = -0.39; p.add(fore);
+    const hand = ball(0.054, skin, 8, 6); hand.scale.set(0.92, 1.12, 0.72); hand.position.y = -0.565; p.add(hand);
+    const thumb = capsule(0.017, 0.04, skin, 6); thumb.position.set(-side * 0.037, -0.55, 0.03); thumb.rotation.z = side * 0.7; p.add(thumb);
+    p.rotation.z = side * 0.055;
     g.add(p); return p;
   };
   const arms = [mkArm(-1), mkArm(1)];
 
-  const neck = cyl(0.055, 0.062, 0.11, skin, 8); neck.position.y = 1.5; g.add(neck);
-  const collar = cyl(0.088, 0.1, 0.065, shirt, 9); collar.scale.z = 0.84; collar.position.y = 1.475; g.add(collar);
+  const neck = cyl(0.053, 0.06, 0.11, skin, 9); neck.position.y = 1.505; g.add(neck);
+  const collar = cyl(0.088, 0.1, 0.055, shirt, 10); collar.scale.z = 0.84; collar.position.y = 1.48; g.add(collar);
 
   const head = new THREE.Group();
   head.position.y = 1.63;
-  const skull = ball(0.13, skin, 12, 9); skull.scale.set(0.92, 1.06, 0.98); head.add(skull);
-  const jaw = ball(0.097, skin, 10, 7); jaw.scale.set(0.95, 0.72, 0.92); jaw.position.set(0, -0.052, 0.01); head.add(jaw);
-  const hairMesh = ball(0.134, hairM, 12, 8); hairMesh.scale.set(0.97, 0.8, 1.0); hairMesh.position.set(0, 0.075, -0.012); head.add(hairMesh);
+  const skull = ball(0.13, skin, 12, 9); skull.scale.set(0.9, 1.06, 0.96); head.add(skull);
+  const jaw = ball(0.096, skin, 10, 7); jaw.scale.set(0.94, 0.76, 0.93); jaw.position.set(0, -0.055, 0.012); head.add(jaw);
+  const chin = ball(0.046, skin, 7, 5); chin.scale.set(1.1, 0.8, 0.9); chin.position.set(0, -0.11, 0.05); head.add(chin);
+  const hairMesh = ball(0.134, hairM, 12, 8); hairMesh.scale.set(0.96, 0.8, 1.0); hairMesh.position.set(0, 0.075, -0.012); head.add(hairMesh);
+  if (!look.bun) {
+    const top = ball(0.06, hairM, 8, 6); top.scale.set(1.35, 0.55, 0.85); top.position.set(0.01, 0.13, 0.03); head.add(top);
+  }
   if (look.bun) {
     const bun = ball(0.072, hairM, 8, 6); bun.position.set(0, 0.0, -0.148); head.add(bun);
   }
   if (look.moustache) {
-    const mo = box(0.085, 0.022, 0.03, hairM); mo.position.set(0, -0.045, 0.118); head.add(mo);
+    const mo = box(0.088, 0.024, 0.03, hairM); mo.position.set(0, -0.045, 0.116); mo.rotation.x = 0.12; head.add(mo);
   }
   [-1, 1].forEach((s) => {
-    const ear = ball(0.03, skin, 6, 5); ear.scale.set(0.6, 1, 0.8); ear.position.set(s * 0.123, 0, -0.005); head.add(ear);
-    const e = ball(0.015, eye, 6, 5); e.position.set(s * 0.048, 0.02, 0.115); head.add(e);
+    const ear = ball(0.03, skin, 6, 5); ear.scale.set(0.55, 1, 0.8); ear.position.set(s * 0.122, 0, -0.005); head.add(ear);
+    const white = ball(0.023, eyeW, 6, 5); white.scale.set(1.1, 0.6, 0.5); white.position.set(s * 0.048, 0.022, 0.107); head.add(white);
+    const ir = ball(0.011, iris, 5, 4); ir.position.set(s * 0.048, 0.022, 0.121); head.add(ir);
+    const brow = box(0.056, 0.013, 0.02, hairM); brow.position.set(s * 0.048, 0.064, 0.112); brow.rotation.z = -s * 0.12; head.add(brow);
   });
-  const nose = box(0.032, 0.06, 0.045, skin); nose.position.set(0, -0.008, 0.126); head.add(nose);
+  const noseBridge = box(0.027, 0.05, 0.036, skin); noseBridge.position.set(0, 0.01, 0.121); head.add(noseBridge);
+  const noseTip = ball(0.024, skin, 7, 5); noseTip.scale.set(1, 0.8, 1); noseTip.position.set(0, -0.015, 0.13); head.add(noseTip);
   g.add(head);
 
   if (look.dupatta) {
-    const d = capsule(0.06, 0.45, lam(look.dupatta), 6); d.scale.set(0.9, 1, 0.4);
-    d.position.set(-0.12, 1.2, 0.13); d.rotation.z = 0.22; g.add(d);
+    const d = capsule(0.06, 0.45, mat(look.dupatta, 0.9), 6); d.scale.set(0.9, 1, 0.4);
+    d.position.set(-0.12, 1.2, 0.125); d.rotation.z = 0.22; g.add(d);
   }
 
   // soft contact shadow under the feet

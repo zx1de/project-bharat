@@ -10,49 +10,75 @@ const COL = {
   eye: 0x120c08,
 };
 
-// Arjun Rathore — original low-poly hero built from rounded, tapered parts.
+// Arjun Rathore — original hero model: smooth lathe torso, capsule limbs, detailed face.
 function buildArjun() {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ'; // yaw first, then forward lean
-  const skin = lam(COL.skin), shirt = lam(COL.shirt), trousers = lam(COL.trousers);
-  const hair = lam(COL.hair), beard = lam(COL.beard), shoe = lam(COL.shoe);
-  const belt = lam('#2b2620');
-  const eye = new THREE.MeshBasicMaterial({ color: COL.eye });
+  const mat = (c, rough = 0.86, metal = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal });
+  const skin = mat(COL.skin, 0.72), shirt = mat(COL.shirt, 0.9), trousers = mat(COL.trousers, 0.92);
+  const hair = mat(COL.hair, 0.92), beard = mat(COL.beard, 0.92), shoe = mat(COL.shoe, 0.55);
+  const sole = mat('#6d6a62', 0.8), belt = mat('#2b2620', 0.7), trim = mat('#22304f', 0.9);
+  const lip = mat('#7c4f3a', 0.7), eyeWhite = mat('#e9e2d4', 0.45), iris = mat('#20160f', 0.35);
+  const brass = mat('#c9a54a', 0.35, 0.7);
 
-  const capsule = (r, len, mat, radial = 8) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, radial), mat);
-  const cyl = (rt, rb, h, mat, seg = 10) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  const ball = (r, mat, ws = 8, hs = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), mat);
+  const capsule = (r, len, m, radial = 10) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, radial), m);
+  const cyl = (rt, rb, h, m, seg = 12) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
+  const ball = (r, m, ws = 10, hs = 8) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), m);
+  const lathe = (pts, m, seg = 14) => {
+    const geo = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+    return new THREE.Mesh(geo, m);
+  };
 
   // legs, pivot at hip (y = 0.90)
   const makeLeg = (side) => {
     const p = new THREE.Group();
-    p.position.set(side * 0.115, 0.90, 0);
-    const leg = capsule(0.078, 0.60, trousers, 8); leg.position.y = -0.40; p.add(leg);
-    const ankle = box(0.13, 0.1, 0.16, trousers); ankle.position.set(0, -0.735, 0); p.add(ankle);
-    const shBody = box(0.14, 0.085, 0.27, shoe); shBody.position.set(0, -0.845, 0.055); p.add(shBody);
-    const shToe = ball(0.062, shoe, 7, 5); shToe.scale.set(1.05, 0.62, 1.1); shToe.position.set(0, -0.86, 0.17); p.add(shToe);
+    p.position.set(side * 0.11, 0.90, 0);
+    const thigh = capsule(0.083, 0.26, trousers, 10); thigh.position.y = -0.19; p.add(thigh);
+    const shin = capsule(0.068, 0.28, trousers, 10); shin.position.y = -0.55; p.add(shin);
+    if (side > 0) {
+      const pocket = box(0.02, 0.13, 0.12, trim); pocket.position.set(side * 0.085, -0.22, 0.01); p.add(pocket);
+    }
+    const ankle = box(0.125, 0.09, 0.16, trousers); ankle.position.set(0, -0.735, 0); p.add(ankle);
+    const shBody = box(0.135, 0.085, 0.27, shoe); shBody.position.set(0, -0.845, 0.055); p.add(shBody);
+    const shToe = ball(0.062, shoe, 8, 6); shToe.scale.set(1.05, 0.62, 1.1); shToe.position.set(0, -0.86, 0.17); p.add(shToe);
+    const shSole = box(0.14, 0.025, 0.3, sole); shSole.position.set(0, -0.893, 0.06); p.add(shSole);
+    for (let i = 0; i < 2; i++) {
+      const lace = box(0.07, 0.012, 0.012, sole);
+      lace.position.set(0, -0.8 + i * 0.02, 0.11 + i * 0.03); p.add(lace);
+    }
     g.add(p);
     return p;
   };
   const legL = makeLeg(-1), legR = makeLeg(1);
 
-  // hips + belt + tapered torso + shoulders
-  const hips = cyl(0.185, 0.165, 0.22, trousers, 9); hips.scale.z = 0.62; hips.position.y = 0.94; g.add(hips);
-  const beltM = cyl(0.188, 0.188, 0.05, belt, 9); beltM.scale.z = 0.64; beltM.position.y = 1.0; g.add(beltM);
-  const torso = cyl(0.24, 0.18, 0.56, shirt, 10); torso.scale.z = 0.62; torso.position.y = 1.21; g.add(torso);
-  const chest = cyl(0.225, 0.245, 0.18, shirt, 10); chest.scale.z = 0.64; chest.position.y = 1.4; g.add(chest);
-  // chest pocket + shirt placket detail
-  const placket = box(0.025, 0.42, 0.02, lam('#243358')); placket.position.set(0, 1.22, 0.152); g.add(placket);
-  const pocket = box(0.09, 0.08, 0.02, lam('#243358')); pocket.position.set(-0.115, 1.3, 0.138); g.add(pocket);
+  // hips + belt + smooth shirt torso
+  const hips = lathe([[0, 0.845], [0.16, 0.85], [0.183, 0.92], [0.176, 1.0], [0, 1.005]], trousers, 14);
+  hips.scale.z = 0.64; g.add(hips);
+  const beltM = lathe([[0.184, 0.965], [0.19, 0.995], [0.184, 1.02]], belt, 14);
+  beltM.scale.z = 0.66; g.add(beltM);
+  const buckle = box(0.06, 0.045, 0.02, brass); buckle.position.set(0, 1.0, 0.125); g.add(buckle);
+
+  const torso = lathe([
+    [0.0, 1.0], [0.17, 1.005], [0.188, 1.09], [0.205, 1.23],
+    [0.236, 1.35], [0.228, 1.42], [0.145, 1.475], [0.0, 1.49],
+  ], shirt, 16);
+  torso.scale.z = 0.64; g.add(torso);
+  const placket = box(0.026, 0.42, 0.018, trim); placket.position.set(0, 1.22, 0.142); g.add(placket);
+  for (let i = 0; i < 4; i++) {
+    const btn = ball(0.011, trim, 6, 5); btn.position.set(0, 1.07 + i * 0.11, 0.152); g.add(btn);
+  }
+  const pocket = box(0.09, 0.085, 0.016, trim); pocket.position.set(-0.115, 1.31, 0.128); g.add(pocket);
 
   // arms, pivot at shoulder (y = 1.42)
   const makeArm = (side) => {
     const p = new THREE.Group();
-    p.position.set(side * 0.285, 1.42, 0);
-    const sleeve = capsule(0.065, 0.13, shirt, 8); sleeve.position.y = -0.13; p.add(sleeve);
-    const fore = capsule(0.052, 0.22, skin, 8); fore.position.y = -0.41; p.add(fore);
-    const hand = ball(0.056, skin, 8, 6); hand.scale.set(0.95, 1.1, 0.95); hand.position.y = -0.60; p.add(hand);
-    p.rotation.z = side * 0.06;
+    p.position.set(side * 0.28, 1.42, 0);
+    const sleeve = capsule(0.068, 0.12, shirt, 10); sleeve.position.y = -0.13; p.add(sleeve);
+    const cuff = cyl(0.073, 0.07, 0.055, shirt, 10); cuff.position.y = -0.26; p.add(cuff);
+    const fore = capsule(0.052, 0.21, skin, 10); fore.position.y = -0.42; p.add(fore);
+    const hand = ball(0.057, skin, 9, 7); hand.scale.set(0.92, 1.12, 0.72); hand.position.y = -0.615; p.add(hand);
+    const thumb = capsule(0.018, 0.045, skin, 6); thumb.position.set(-side * 0.04, -0.6, 0.035); thumb.rotation.z = side * 0.7; p.add(thumb);
+    p.rotation.z = side * 0.055;
     g.add(p);
     return p;
   };
@@ -60,39 +86,46 @@ function buildArjun() {
 
   // pistol in the right hand (barrel along arm-local -Y, so it points forward when the arm is raised)
   const gun = new THREE.Group();
-  const grip = box(0.042, 0.10, 0.05, lam('#3d2b1c')); grip.position.set(0, -0.01, 0.005); gun.add(grip);
-  const slide = box(0.044, 0.22, 0.052, lam('#2c2e33')); slide.position.set(0, -0.15, 0.032); gun.add(slide);
-  const muzzle = box(0.03, 0.03, 0.03, lam('#18191c')); muzzle.position.set(0, -0.27, 0.032); gun.add(muzzle);
+  const grip = box(0.042, 0.10, 0.05, mat('#3d2b1c', 0.7)); grip.position.set(0, -0.01, 0.005); gun.add(grip);
+  const slide = box(0.044, 0.22, 0.052, mat('#2c2e33', 0.4, 0.7)); slide.position.set(0, -0.15, 0.032); gun.add(slide);
+  const muzzle = box(0.03, 0.03, 0.03, mat('#18191c', 0.5, 0.6)); muzzle.position.set(0, -0.27, 0.032); gun.add(muzzle);
   gun.position.set(0, -0.63, 0.03);
   armR.add(gun);
 
   // neck + collar + head
-  const neck = cyl(0.058, 0.066, 0.12, skin, 8); neck.position.y = 1.52; g.add(neck);
-  const collar = cyl(0.095, 0.11, 0.075, lam('#243358'), 9); collar.scale.z = 0.85; collar.position.y = 1.495; g.add(collar);
+  const neck = cyl(0.055, 0.064, 0.12, skin, 10); neck.position.y = 1.52; g.add(neck);
+  const collarL = box(0.075, 0.06, 0.03, trim); collarL.position.set(-0.055, 1.485, 0.1); collarL.rotation.z = 0.5; collarL.rotation.y = 0.4; g.add(collarL);
+  const collarR = box(0.075, 0.06, 0.03, trim); collarR.position.set(0.055, 1.485, 0.1); collarR.rotation.z = -0.5; collarR.rotation.y = -0.4; g.add(collarR);
+  const collarBack = cyl(0.092, 0.104, 0.06, trim, 12); collarBack.scale.z = 0.82; collarBack.position.y = 1.495; g.add(collarBack);
 
   const head = new THREE.Group();
   head.position.y = 1.64;
 
-  const skull = ball(0.133, skin, 14, 10);
-  skull.scale.set(0.92, 1.08, 0.97); head.add(skull);
-  // jaw / chin
-  const jaw = ball(0.1, skin, 10, 8); jaw.scale.set(0.95, 0.72, 0.92); jaw.position.set(0, -0.055, 0.012); head.add(jaw);
+  const skull = ball(0.132, skin, 16, 12);
+  skull.scale.set(0.9, 1.08, 0.96); head.add(skull);
+  const jaw = ball(0.098, skin, 12, 9); jaw.scale.set(0.94, 0.78, 0.94); jaw.position.set(0, -0.055, 0.012); head.add(jaw);
+  const chin = ball(0.048, skin, 8, 6); chin.scale.set(1.1, 0.8, 0.9); chin.position.set(0, -0.115, 0.052); head.add(chin);
 
-  const hairMesh = ball(0.138, hair, 14, 8);
-  hairMesh.scale.set(0.97, 0.8, 1.0); hairMesh.position.set(0, 0.08, -0.012); head.add(hairMesh);
-  const quiff = ball(0.07, hair, 8, 6); quiff.scale.set(1.5, 0.55, 0.85); quiff.position.set(0.01, 0.135, 0.035); head.add(quiff);
-  const sideHair = box(0.025, 0.1, 0.09, hair); sideHair.position.set(-0.117, 0.045, -0.02); head.add(sideHair);
-  const sideHair2 = box(0.025, 0.1, 0.09, hair); sideHair2.position.set(0.117, 0.045, -0.02); head.add(sideHair2);
-
-  const beardMesh = ball(0.132, beard, 14, 8);
-  beardMesh.scale.set(0.92, 0.56, 0.95); beardMesh.position.set(0, -0.08, 0.012); head.add(beardMesh);
+  const hairMesh = ball(0.137, hair, 16, 10);
+  hairMesh.scale.set(0.96, 0.82, 1.0); hairMesh.position.set(0, 0.08, -0.012); head.add(hairMesh);
+  const quiff = ball(0.07, hair, 10, 7); quiff.scale.set(1.5, 0.6, 0.88); quiff.position.set(0.01, 0.14, 0.035); head.add(quiff);
+  const quiff2 = ball(0.05, hair, 8, 6); quiff2.scale.set(1.2, 0.6, 0.9); quiff2.position.set(-0.06, 0.13, 0.05); head.add(quiff2);
+  for (const s of [-1, 1]) {
+    const side = box(0.024, 0.11, 0.09, hair); side.position.set(s * 0.116, 0.04, -0.02); head.add(side);
+  }
+  const beardMesh = ball(0.13, beard, 16, 10);
+  beardMesh.scale.set(0.92, 0.62, 0.96); beardMesh.position.set(0, -0.075, 0.015); head.add(beardMesh);
+  const moustache = box(0.1, 0.025, 0.03, beard); moustache.position.set(0, -0.048, 0.124); moustache.rotation.x = 0.15; head.add(moustache);
+  const lowerLip = box(0.062, 0.018, 0.022, lip); lowerLip.position.set(0, -0.085, 0.12); head.add(lowerLip);
 
   [-1, 1].forEach((s) => {
-    const ear = ball(0.032, skin, 6, 5); ear.scale.set(0.6, 1, 0.8); ear.position.set(s * 0.126, 0.0, -0.005); head.add(ear);
-    const e = ball(0.016, eye, 6, 5); e.position.set(s * 0.05, 0.028, 0.121); head.add(e);
-    const brow = box(0.058, 0.014, 0.022, hair); brow.position.set(s * 0.05, 0.068, 0.12); brow.rotation.z = -s * 0.12; head.add(brow);
+    const ear = ball(0.032, skin, 8, 6); ear.scale.set(0.55, 1, 0.8); ear.position.set(s * 0.124, 0.0, -0.005); head.add(ear);
+    const white = ball(0.025, eyeWhite, 8, 6); white.scale.set(1.15, 0.62, 0.5); white.position.set(s * 0.05, 0.03, 0.112); head.add(white);
+    const ir = ball(0.012, iris, 6, 5); ir.position.set(s * 0.05, 0.03, 0.127); head.add(ir);
+    const brow = box(0.06, 0.015, 0.024, hair); brow.position.set(s * 0.05, 0.07, 0.118); brow.rotation.z = -s * 0.14; head.add(brow);
   });
-  const nose = box(0.035, 0.07, 0.05, skin); nose.position.set(0, -0.004, 0.132); head.add(nose);
+  const noseBridge = box(0.03, 0.055, 0.04, skin); noseBridge.position.set(0, 0.015, 0.128); head.add(noseBridge);
+  const noseTip = ball(0.026, skin, 8, 6); noseTip.scale.set(1, 0.8, 1); noseTip.position.set(0, -0.018, 0.137); head.add(noseTip);
 
   g.add(head);
   return { group: g, legL, legR, armL, armR, head, gun, shirtMat: shirt, trousersMat: trousers };
