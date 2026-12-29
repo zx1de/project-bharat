@@ -1,4 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
+import { makeGlowMat } from './fx.js';
 
 // Full day (morning -> afternoon -> dusk -> night) in about six minutes of play.
 const CYCLE = 360;
@@ -8,15 +9,15 @@ const START_HOUR = 8;
 // sun colour, sun intensity, night factor (0 = day, 1 = full night).
 // Muted, overcast-leaning palette with enough intensity for ACES tone mapping.
 const KEYS = [
-  [0,    '#10182a', '#5c6d94', '#2b2624', 1.35, '#b8c6ff', 0.75, 1],
-  [4.8,  '#10182a', '#5c6d94', '#2b2624', 1.35, '#b8c6ff', 0.75, 1],
-  [6.3,  '#b08a6b', '#e6c3a6', '#786455', 2.05, '#ffae6e', 2.05, 0.25],
-  [8.0,  '#a9b4b5', '#dfe7ee', '#837a6f', 2.70, '#fff0d8', 2.95, 0],
-  [16.5, '#a9b4b5', '#dfe7ee', '#837a6f', 2.70, '#fff0d8', 2.95, 0],
-  [18.2, '#c98a56', '#f2c095', '#6b5849', 2.10, '#ff9440', 2.25, 0.15],
-  [19.3, '#343149', '#6d6784', '#2d2624', 1.40, '#cfa0b8', 0.90, 0.85],
-  [20.3, '#10182a', '#5c6d94', '#2b2624', 1.35, '#b8c6ff', 0.75, 1],
-  [24,   '#10182a', '#5c6d94', '#2b2624', 1.35, '#b8c6ff', 0.75, 1],
+  [0,    '#0c1422', '#48597e', '#231f1e', 1.05, '#a9b9ff', 0.55, 1],
+  [4.8,  '#0c1422', '#48597e', '#231f1e', 1.05, '#a9b9ff', 0.55, 1],
+  [6.3,  '#a57157', '#e0b28f', '#6b5748', 1.2, '#ff9c55', 1.65, 0.25],
+  [8.0,  '#93a2a8', '#d8e3ed', '#7b7266', 1.35, '#fff0d8', 2.35, 0],
+  [16.5, '#93a2a8', '#d8e3ed', '#7b7266', 1.35, '#fff0d8', 2.35, 0],
+  [18.2, '#b6784a', '#ecb186', '#634f3f', 1.25, '#ff8a38', 1.9, 0.15],
+  [19.3, '#282b42', '#5d5a78', '#272120', 0.98, '#c398b3', 0.7, 0.85],
+  [20.3, '#0c1422', '#48597e', '#231f1e', 1.05, '#a9b9ff', 0.55, 1],
+  [24,   '#0c1422', '#48597e', '#231f1e', 1.05, '#a9b9ff', 0.55, 1],
 ];
 
 export class DayNight {
@@ -69,14 +70,11 @@ export class DayNight {
   }
 
   _addHeadlight(group, halfLen) {
-    const mat = new THREE.MeshBasicMaterial({
-      color: '#ffe3a0', transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-    });
+    const mat = makeGlowMat('#ffe3a0', 0);
     const m = new THREE.Mesh(new THREE.CircleGeometry(1, 20), mat);
     m.rotation.x = Math.PI / 2;
     m.position.set(0, 0.06, halfLen + 2.3);
-    m.scale.set(1.05, 2.1, 1);
+    m.scale.set(1.25, 2.5, 1);
     group.add(m);
     this.vehiclePools.push(mat);
   }
@@ -173,13 +171,13 @@ export class DayNight {
     const boost = 1 + 0.4 * extra;
     for (const l of this.world.lamps) {
       l.bulb.opacity = Math.min(1, lampsOn * boost);
-      l.pool.opacity = Math.min(0.9, lampsOn * 0.5 * boost);
+      l.pool.opacity = Math.min(0.7, lampsOn * 0.42 * boost);
     }
     if (this.world.chaiLights) {
       this.world.chaiLights.bulb.opacity = Math.min(1, lampsOn * boost);
-      this.world.chaiLights.pool.opacity = Math.min(0.9, lampsOn * 0.45 * boost);
+      this.world.chaiLights.pool.opacity = Math.min(0.7, lampsOn * 0.4 * boost);
     }
-    for (const mat of this.vehiclePools) mat.opacity = Math.min(0.85, lampsOn * 0.55 * boost);
+    for (const mat of this.vehiclePools) mat.opacity = Math.min(0.7, lampsOn * 0.5 * boost);
 
     // clock chip (24h HH:MM)
     const totalMin = Math.floor(this.hours * 60);

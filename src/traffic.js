@@ -2,6 +2,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { makeBlobShadow } from './fx.js';
 
 const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const paint = (c) => new THREE.MeshPhongMaterial({ color: c, specular: '#6e6a63', shininess: 38 });
 
 function mesh(geo, mat, x, y, z, parent) {
   const m = new THREE.Mesh(geo, mat);
@@ -14,8 +15,8 @@ const boxM = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h,
 // ---------- original low-poly traffic models (local forward = +Z) ----------
 function buildAuto(bodyHex, roofHex) {
   const g = new THREE.Group();
-  const body = lam(bodyHex), roofM = lam(roofHex), dark = lam('#262628');
-  const glass = new THREE.MeshLambertMaterial({ color: '#38505c' });
+  const body = paint(bodyHex), roofM = paint(roofHex), dark = lam('#262628');
+  const glass = new THREE.MeshPhongMaterial({ color: '#2f4654', specular: '#9fb4c0', shininess: 85 });
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 
@@ -29,9 +30,9 @@ function buildAuto(bodyHex, roofHex) {
   boxM(0.16, 0.1, 0.05, red, -0.42, 0.95, -1.2, g);
   boxM(0.16, 0.1, 0.05, red, 0.42, 0.95, -1.2, g);
 
-  const wg = new THREE.CylinderGeometry(0.29, 0.29, 0.16, 10); wg.rotateZ(Math.PI / 2);
+  const wg = new THREE.CylinderGeometry(0.29, 0.29, 0.16, 14); wg.rotateZ(Math.PI / 2);
   const wm = lam('#1e1e20');
-  const hub = new THREE.BoxGeometry(0.17, 0.34, 0.1);
+  const hub = new THREE.CylinderGeometry(0.17, 0.17, 0.172, 10); hub.rotateZ(Math.PI / 2);
   const wheels = [
     mesh(wg, wm, 0, 0.29, 1.02, g),
     mesh(wg, wm, -0.57, 0.29, -0.82, g),
@@ -43,8 +44,8 @@ function buildAuto(bodyHex, roofHex) {
 
 function buildTrafficHatch(bodyHex, roofHex) {
   const g = new THREE.Group();
-  const body = lam(bodyHex), dark = lam(roofHex), trim = lam('#2c2c30');
-  const glass = new THREE.MeshLambertMaterial({ color: '#38505c' });
+  const body = paint(bodyHex), dark = paint(roofHex), trim = lam('#2c2c30');
+  const glass = new THREE.MeshPhongMaterial({ color: '#2f4654', specular: '#9fb4c0', shininess: 85 });
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 
@@ -62,9 +63,9 @@ function buildTrafficHatch(bodyHex, roofHex) {
   boxM(0.24, 0.15, 0.05, red, 0.5, 0.82, -1.775, g);
   boxM(0.24, 0.15, 0.05, red, -0.5, 0.82, -1.775, g);
 
-  const wg = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 12); wg.rotateZ(Math.PI / 2);
+  const wg = new THREE.CylinderGeometry(0.31, 0.31, 0.2, 14); wg.rotateZ(Math.PI / 2);
   const wm = lam('#1e1e20');
-  const hub = new THREE.BoxGeometry(0.21, 0.42, 0.1);
+  const hub = new THREE.CylinderGeometry(0.19, 0.19, 0.215, 12); hub.rotateZ(Math.PI / 2);
   const wheels = [
     mesh(wg, wm, -0.7, 0.31, 1.1, g), mesh(wg, wm, 0.7, 0.31, 1.1, g),
     mesh(wg, wm, -0.7, 0.31, -1.15, g), mesh(wg, wm, 0.7, 0.31, -1.15, g),
@@ -75,8 +76,8 @@ function buildTrafficHatch(bodyHex, roofHex) {
 
 function buildBus(creamHex, bandHex) {
   const g = new THREE.Group();
-  const cream = lam(creamHex), band = lam(bandHex), trim = lam('#2b2b2e');
-  const glass = new THREE.MeshLambertMaterial({ color: '#33424d' });
+  const cream = paint(creamHex), band = paint(bandHex), trim = lam('#2b2b2e');
+  const glass = new THREE.MeshPhongMaterial({ color: '#26363f', specular: '#a9c0cc', shininess: 85 });
   const pale = new THREE.MeshBasicMaterial({ color: '#ffe9a8' });
   const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
 
@@ -96,9 +97,9 @@ function buildBus(creamHex, bandHex) {
   boxM(0.22, 0.16, 0.05, red, -0.74, 0.95, -2.81, g);
   boxM(1.0, 0.26, 0.06, lam('#262628'), 0, 2.36, 2.83, g); // destination board (blank)
 
-  const wg = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 12); wg.rotateZ(Math.PI / 2);
+  const wg = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 16); wg.rotateZ(Math.PI / 2);
   const wm = lam('#1e1e20');
-  const hub = new THREE.BoxGeometry(0.27, 0.58, 0.13);
+  const hub = new THREE.CylinderGeometry(0.25, 0.25, 0.272, 12); hub.rotateZ(Math.PI / 2);
   const wheels = [
     mesh(wg, wm, -0.88, 0.42, 1.85, g), mesh(wg, wm, 0.88, 0.42, 1.85, g),
     mesh(wg, wm, -0.88, 0.42, -1.85, g), mesh(wg, wm, 0.88, 0.42, -1.85, g),

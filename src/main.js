@@ -28,6 +28,7 @@ import { CashBundles } from './cash.js';
 import { ChaiStall } from './chai.js';
 import { Kites } from './kites.js';
 import { writeSlot, readSlot } from './save.js';
+import { enableShadows } from './fx.js';
 
 const $ = (id) => document.getElementById(id);
 const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -43,9 +44,15 @@ const renderer = new THREE.WebGLRenderer({
 const pixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1 : 1.25);
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-// filmic, slightly desaturated response for a grimier street look
+// filmic, slightly contrasty response for a gritty street look
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.08;
+// real sun shadows on desktop; phones keep the cheap blob shadows only
+const SHADOWS = !coarse;
+if (SHADOWS) {
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a9b4b5');
@@ -58,6 +65,17 @@ const hemi = new THREE.HemisphereLight('#e8f0ff', '#8a7f72', 2.3);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5);
 sun.position.set(18, 30, 10);
+if (SHADOWS) {
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -26;
+  sun.shadow.camera.right = 26;
+  sun.shadow.camera.top = 26;
+  sun.shadow.camera.bottom = -26;
+  sun.shadow.camera.near = 2;
+  sun.shadow.camera.far = 90;
+  sun.shadow.bias = -0.0007;
+}
 scene.add(sun);
 
 // ---------- world + player ----------
@@ -85,6 +103,15 @@ const barber = new BarberShop(scene, world, mission, player);
 const cashBundles = new CashBundles(scene, world, mission, showToast);
 const chaiStall = new ChaiStall(mission, player, showToast);
 const kites = new Kites(scene);
+if (SHADOWS) {
+  enableShadows(player.model);
+  for (const p of peds.list) enableShadows(p.model);
+  for (const t of thugs.list) enableShadows(t.model);
+  for (const c of traffic.list) enableShadows(c.model);
+  for (const c of police.crews) {
+    for (const o of c.officers) enableShadows(o.model);
+  }
+}
 const mapScreen = new MapScreen(
   () => (mode === 'car' ? { x: driven.x, z: driven.z, rot: driven.heading } : { x: player.x, z: player.z, rot: player.rotY }),
   mission

@@ -1,7 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Vehicle } from './vehicle.js';
+import { Vehicle, extrudeProfile } from './vehicle.js';
 import { buildPerson } from './pedestrians.js';
 import { resolveCircle } from './player.js';
+import { signTexture } from './world.js';
 
 const SIGHT = 18;          // police "see" Arjun within this distance
 const ESCAPE_TIME = 12;    // seconds out of sight before a star drops
@@ -20,45 +21,105 @@ const boxM = (w, h, d, mat, x, y, z, parent) => mesh(new THREE.BoxGeometry(w, h,
 // Original low-poly police jeep (local forward = +Z)
 function buildJeep() {
   const g = new THREE.Group();
-  const white = lam('#e9e9e1'), trim = lam('#2b2b2e');
-  const glass = new THREE.MeshLambertMaterial({ color: '#33424d' });
-  const blueBand = lam('#1c3f8f');
+  const white = new THREE.MeshPhongMaterial({ color: '#eceae2', specular: '#8d8d88', shininess: 46 });
+  const trim = lam('#242428');
+  const glass = new THREE.MeshPhongMaterial({ color: '#273843', specular: '#a9c0cc', shininess: 85 });
+  const blueBand = new THREE.MeshPhongMaterial({ color: '#1c3f8f', specular: '#5a6ea0', shininess: 42 });
   const pale = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
-  const red = new THREE.MeshBasicMaterial({ color: '#b93a2c' });
+  const red = new THREE.MeshBasicMaterial({ color: '#c43b2c' });
+  const chrome = new THREE.MeshPhongMaterial({ color: '#b9bdc2', specular: '#ffffff', shininess: 70 });
 
-  boxM(1.74, 0.7, 3.8, white, 0, 0.85, 0, g);        // lower body
-  boxM(1.64, 0.62, 2.4, white, 0, 1.5, -0.35, g);    // cabin
-  boxM(1.66, 0.07, 2.45, white, 0, 1.85, -0.35, g);  // roof
-  boxM(1.76, 0.22, 3.82, blueBand, 0, 1.08, 0, g);   // blue band
-  const ws = boxM(1.5, 0.5, 0.05, glass, 0, 1.5, 0.86, g); ws.rotation.x = -0.35;
-  boxM(1.5, 0.44, 0.05, glass, 0, 1.52, -1.56, g);
-  boxM(0.04, 0.4, 1.7, glass, 0.83, 1.54, -0.35, g);
-  boxM(0.04, 0.4, 1.7, glass, -0.83, 1.54, -0.35, g);
-  boxM(1.78, 0.22, 0.16, trim, 0, 0.62, 1.9, g);     // bumpers
-  boxM(1.78, 0.22, 0.16, trim, 0, 0.62, -1.9, g);
-  boxM(1.0, 0.26, 0.05, trim, 0, 0.95, 1.91, g);     // grille
-  boxM(0.26, 0.16, 0.05, pale, 0.62, 0.95, 1.91, g); // headlights
-  boxM(0.26, 0.16, 0.05, pale, -0.62, 0.95, 1.91, g);
-  boxM(0.22, 0.16, 0.05, red, 0.68, 1.0, -1.91, g);  // tail lights
-  boxM(0.22, 0.16, 0.05, red, -0.68, 1.0, -1.91, g);
+  const B = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); g.add(m); return m;
+  };
+
+  // boxy SUV shell
+  const shell = extrudeProfile([
+    [-1.9, 0.44], [-1.93, 1.0], [-1.88, 1.56], [-1.76, 1.86], [-1.48, 1.95],
+    [0.54, 1.95], [0.78, 1.85], [1.12, 1.3], [1.78, 1.14], [1.93, 0.96],
+    [1.93, 0.58], [1.84, 0.44],
+  ], 1.62, white, 0.06);
+  g.add(shell);
+
+  // blue livery: side bands with POLICE decals, nose and tail strips
+  const decalMat = new THREE.MeshBasicMaterial({ map: signTexture('पुलिस', 'POLICE', '#1c3f8f', '#ffffff') });
+  for (const s of [-1, 1]) {
+    B(0.035, 0.22, 3.5, blueBand, s * 0.878, 1.12, -0.15);
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.27), decalMat);
+    decal.position.set(s * 0.9, 1.12, 0.2);
+    decal.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2;
+    g.add(decal);
+  }
+  B(1.68, 0.22, 0.04, blueBand, 0, 1.12, 1.93);
+  B(1.68, 0.22, 0.04, blueBand, 0, 1.12, -1.93);
+
+  // glass
+  const ws = B(1.46, 0.03, 0.68, glass, 0, 1.57, 0.95); ws.rotation.x = 1.02;
+  const rw = B(1.4, 0.03, 0.48, glass, 0, 1.63, -1.87); rw.rotation.x = -0.2;
+  for (const s of [-1, 1]) {
+    B(0.03, 0.4, 0.56, glass, s * 0.876, 1.56, 0.26);
+    B(0.03, 0.4, 0.78, glass, s * 0.876, 1.56, -0.52);
+    B(0.04, 0.44, 0.08, trim, s * 0.88, 1.56, -0.07);
+    B(0.04, 0.44, 0.09, trim, s * 0.88, 1.56, -1.02);
+    B(0.03, 0.045, 0.2, trim, s * 0.875, 1.18, 0.38);
+    B(0.03, 0.045, 0.2, trim, s * 0.875, 1.18, -0.5);
+    B(0.02, 0.03, 0.12, trim, s * 0.88, 1.36, 0.9);
+    B(0.1, 0.13, 0.05, trim, s * 0.98, 1.38, 0.9);
+  }
 
   // roof light bar (lamps swap colours while the siren is on)
-  boxM(0.94, 0.07, 0.24, trim, 0, 1.92, 0.3, g);
+  B(1.08, 0.08, 0.26, trim, 0, 2.02, 0.28);
   const blueLamp = new THREE.MeshBasicMaterial({ color: '#102246' });
   const redLamp = new THREE.MeshBasicMaterial({ color: '#3a1516' });
-  boxM(0.34, 0.13, 0.22, blueLamp, -0.25, 2.0, 0.3, g);
-  boxM(0.34, 0.13, 0.22, redLamp, 0.25, 2.0, 0.3, g);
+  B(0.42, 0.16, 0.24, blueLamp, -0.27, 2.11, 0.28);
+  B(0.42, 0.16, 0.24, redLamp, 0.27, 2.11, 0.28);
+  // roof rails + antenna
+  B(0.05, 0.05, 1.5, trim, -0.6, 1.99, -0.45);
+  B(0.05, 0.05, 1.5, trim, 0.6, 1.99, -0.45);
+  const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 5), trim);
+  ant.position.set(-0.74, 2.35, -1.6); g.add(ant);
 
-  const wg = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12); wg.rotateZ(Math.PI / 2);
-  const wm = lam('#1e1e20');
-  const hub = new THREE.BoxGeometry(0.27, 0.5, 0.12);
+  // grille, lights, bumpers and bull bar
+  B(0.9, 0.36, 0.06, trim, 0, 0.94, 1.94);
+  for (let i = 0; i < 4; i++) B(0.78, 0.035, 0.07, chrome, 0, 0.82 + i * 0.08, 1.95);
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), chrome);
+    rim.rotation.x = Math.PI / 2; rim.position.set(s * 0.64, 0.98, 1.93); g.add(rim);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), pale);
+    lens.position.set(s * 0.64, 0.98, 1.96); g.add(lens);
+    B(0.22, 0.17, 0.06, red, s * 0.7, 1.08, -1.92);
+  }
+  B(1.84, 0.24, 0.2, trim, 0, 0.55, 1.94);
+  B(1.84, 0.24, 0.2, trim, 0, 0.55, -1.94);
+  B(1.16, 0.07, 0.07, trim, 0, 1.0, 2.06);
+  B(1.16, 0.06, 0.06, trim, 0, 0.66, 2.06);
+  B(0.07, 0.58, 0.07, trim, -0.46, 0.8, 2.06);
+  B(0.07, 0.58, 0.07, trim, 0.46, 0.8, 2.06);
+  B(0.46, 0.13, 0.03, lam('#e8e2cf'), 0, 0.6, 2.05);
+  B(0.46, 0.13, 0.03, lam('#e8e2cf'), 0, 0.7, -2.05);
+
+  // spare wheel on the tailgate
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.17, 14), lam('#1b1b1d'));
+  spare.rotation.x = Math.PI / 2; spare.position.set(0, 1.36, -2.02); g.add(spare);
+  const spareRim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.18, 12), lam('#b6bac0'));
+  spareRim.rotation.x = Math.PI / 2; spareRim.position.set(0, 1.36, -2.03); g.add(spareRim);
+
+  // wheels with rims
+  const tyreGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16); tyreGeo.rotateZ(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.272, 12); rimGeo.rotateZ(Math.PI / 2);
+  const capGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.29, 8); capGeo.rotateZ(Math.PI / 2);
+  const tyreMat = lam('#1b1b1d');
+  const rimMat = new THREE.MeshPhongMaterial({ color: '#b6bac0', specular: '#e8e8e8', shininess: 60 });
+  const capMat = lam('#4f5257');
   const makeWheel = (x, z) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.36, z);
     g.add(pivot);
-    const w = new THREE.Mesh(wg, wm);
+    const w = new THREE.Mesh(tyreGeo, tyreMat);
     pivot.add(w);
-    w.add(new THREE.Mesh(hub, lam('#c4c7ca')));
+    w.add(new THREE.Mesh(rimGeo, rimMat));
+    w.add(new THREE.Mesh(capGeo, capMat));
     return { pivot, mesh: w };
   };
   const fl = makeWheel(-0.82, 1.25), fr = makeWheel(0.82, 1.25);
@@ -72,11 +133,18 @@ const OFF_B = { skin: '#a4764f', shirt: '#b39c6d', lower: '#54513f', hair: '#201
 
 function buildOfficer(scene, look) {
   const b = buildPerson(look);
-  const capMat = lam('#66582f');
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), capMat);
-  cap.position.set(0, 0.12, 0); b.head.add(cap);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.03, 0.13), capMat);
-  brim.position.set(0, 0.075, 0.18); b.head.add(brim);
+  const capMat = lam('#5f5330'), capDark = lam('#262115');
+  const badgeMat = new THREE.MeshBasicMaterial({ color: '#d8b14a' });
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.158, 0.11, 10), capMat);
+  crown.position.set(0, 0.128, -0.005); b.head.add(crown);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.03, 10), capMat);
+  top.position.set(0, 0.195, -0.005); b.head.add(top);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.163, 0.035, 10), capDark);
+  band.position.set(0, 0.088, -0.005); b.head.add(band);
+  const peak = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.15), capDark);
+  peak.position.set(0, 0.078, 0.155); peak.rotation.x = 0.18; b.head.add(peak);
+  const badgeM = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), badgeMat);
+  badgeM.position.set(0, 0.135, 0.148); b.head.add(badgeM);
   b.group.visible = false;
   scene.add(b.group);
   return {

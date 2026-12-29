@@ -1484,7 +1484,7 @@ export class Mission {
       ring.position.set(act.rx, act.ry, act.rz);
       ring.material.color.set('#f2a03d');
       ring.scale.setScalar(1 + Math.sin(performance.now() / 1000 * 3.2) * 0.06);
-      const txt = `${this._d(act, player.x, player.z).toFixed(0)} m दूर`;
+      const txt = `${Math.hypot(act.px - player.x, act.pz - player.z).toFixed(0)} m दूर`;
       if (txt !== this._distTxt) {
         this._distTxt = txt;
         this.objDist.textContent = txt;

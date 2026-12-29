@@ -34,64 +34,73 @@ export function buildPerson(look) {
   const skin = lam(look.skin), shirt = lam(look.shirt), lower = lam(look.lower), hairM = lam(look.hair);
   const shoe = lam('#232326');
   const eye = new THREE.MeshBasicMaterial({ color: 0x140d09 });
+  const capsule = (r, len, mat, radial = 8) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, radial), mat);
+  const cyl = (rt, rb, h, mat, seg = 9) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+  const ball = (r, mat, ws = 8, hs = 6) => new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), mat);
 
   let legs = null;
   if (look.lowerType === 'pants') {
     const mk = (side) => {
       const p = new THREE.Group();
       p.position.set(side * 0.105, 0.88, 0);
-      const leg = box(0.145, 0.78, 0.17, lower); leg.position.y = -0.39; p.add(leg);
-      const sh = box(0.155, 0.09, 0.26, shoe); sh.position.set(0, -0.815, 0.045); p.add(sh);
+      const leg = capsule(0.072, 0.56, lower, 8); leg.position.y = -0.38; p.add(leg);
+      const ankle = box(0.12, 0.09, 0.15, lower); ankle.position.set(0, -0.72, 0); p.add(ankle);
+      const sh = box(0.13, 0.08, 0.25, shoe); sh.position.set(0, -0.84, 0.045); p.add(sh);
+      const toe = ball(0.058, shoe, 6, 5); toe.scale.set(1.05, 0.6, 1.05); toe.position.set(0, -0.85, 0.155); p.add(toe);
       g.add(p); return p;
     };
     legs = [mk(-1), mk(1)];
-    const hips = box(0.40, 0.14, 0.23, lower); hips.position.y = 0.93; g.add(hips);
-    const torso = box(0.43, look.longKurta ? 0.72 : 0.56, 0.24, shirt);
-    torso.position.y = look.longKurta ? 1.12 : 1.17; g.add(torso);
+    const hips = cyl(0.175, 0.155, 0.20, lower, 9); hips.scale.z = 0.62; hips.position.y = 0.93; g.add(hips);
+    const torsoH = look.longKurta ? 0.68 : 0.52;
+    const torso = cyl(0.225, 0.17, torsoH, shirt, 10); torso.scale.z = 0.62;
+    torso.position.y = look.longKurta ? 1.13 : 1.17; g.add(torso);
+    const chest = cyl(0.21, 0.23, 0.17, shirt, 10); chest.scale.z = 0.64;
+    chest.position.y = look.longKurta ? 1.38 : 1.4; g.add(chest);
   } else {
-    // saree / long kameez: single lower block
-    const skirt = box(0.42, 1.08, 0.26, lower); skirt.position.y = 0.54; g.add(skirt);
+    // saree / long kameez: single tapered lower block
+    const skirt = cyl(0.185, 0.275, 1.06, lower, 10); skirt.scale.z = 0.62; skirt.position.y = 0.53; g.add(skirt);
     [-1, 1].forEach((s) => {
-      const f = box(0.15, 0.08, 0.24, shoe); f.position.set(s * 0.10, 0.04, 0.10); g.add(f);
+      const f = box(0.135, 0.08, 0.22, shoe); f.position.set(s * 0.095, 0.04, 0.09); g.add(f);
     });
-    const torso = box(0.40, 0.44, 0.23, shirt); torso.position.y = 1.28; g.add(torso);
+    const torso = cyl(0.205, 0.165, 0.46, shirt, 10); torso.scale.z = 0.62; torso.position.y = 1.28; g.add(torso);
+    const chest = cyl(0.195, 0.21, 0.15, shirt, 10); chest.scale.z = 0.64; chest.position.y = 1.44; g.add(chest);
   }
 
   const mkArm = (side) => {
     const p = new THREE.Group();
     p.position.set(side * 0.265, 1.42, 0);
-    const sleeve = box(0.115, 0.26, 0.14, shirt); sleeve.position.y = -0.13; p.add(sleeve);
-    const fore = box(0.095, 0.28, 0.11, skin); fore.position.y = -0.39; p.add(fore);
-    const hand = box(0.09, 0.10, 0.10, skin); hand.position.y = -0.575; p.add(hand);
+    const sleeve = capsule(0.06, 0.12, shirt, 8); sleeve.position.y = -0.12; p.add(sleeve);
+    const fore = capsule(0.048, 0.19, skin, 8); fore.position.y = -0.38; p.add(fore);
+    const hand = ball(0.052, skin, 7, 5); hand.scale.set(0.95, 1.1, 0.95); hand.position.y = -0.555; p.add(hand);
     p.rotation.z = side * 0.06;
     g.add(p); return p;
   };
   const arms = [mkArm(-1), mkArm(1)];
 
-  const neck = box(0.10, 0.09, 0.10, skin); neck.position.y = 1.50; g.add(neck);
+  const neck = cyl(0.055, 0.062, 0.11, skin, 8); neck.position.y = 1.5; g.add(neck);
+  const collar = cyl(0.088, 0.1, 0.065, shirt, 9); collar.scale.z = 0.84; collar.position.y = 1.475; g.add(collar);
 
   const head = new THREE.Group();
   head.position.y = 1.63;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), skin);
-  skull.scale.set(0.92, 1.06, 0.98); head.add(skull);
-  const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 8), hairM);
-  hairMesh.scale.set(0.96, 0.80, 1.0); hairMesh.position.set(0, 0.075, -0.012); head.add(hairMesh);
+  const skull = ball(0.13, skin, 12, 9); skull.scale.set(0.92, 1.06, 0.98); head.add(skull);
+  const jaw = ball(0.097, skin, 10, 7); jaw.scale.set(0.95, 0.72, 0.92); jaw.position.set(0, -0.052, 0.01); head.add(jaw);
+  const hairMesh = ball(0.134, hairM, 12, 8); hairMesh.scale.set(0.97, 0.8, 1.0); hairMesh.position.set(0, 0.075, -0.012); head.add(hairMesh);
   if (look.bun) {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hairM);
-    bun.position.set(0, 0.0, -0.15); head.add(bun);
+    const bun = ball(0.072, hairM, 8, 6); bun.position.set(0, 0.0, -0.148); head.add(bun);
   }
   if (look.moustache) {
-    const mo = box(0.09, 0.02, 0.03, hairM); mo.position.set(0, -0.045, 0.122); head.add(mo);
+    const mo = box(0.085, 0.022, 0.03, hairM); mo.position.set(0, -0.045, 0.118); head.add(mo);
   }
   [-1, 1].forEach((s) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eye);
-    e.position.set(s * 0.048, 0.02, 0.117); head.add(e);
+    const ear = ball(0.03, skin, 6, 5); ear.scale.set(0.6, 1, 0.8); ear.position.set(s * 0.123, 0, -0.005); head.add(ear);
+    const e = ball(0.015, eye, 6, 5); e.position.set(s * 0.048, 0.02, 0.115); head.add(e);
   });
+  const nose = box(0.032, 0.06, 0.045, skin); nose.position.set(0, -0.008, 0.126); head.add(nose);
   g.add(head);
 
   if (look.dupatta) {
-    const d = box(0.11, 0.62, 0.04, lam(look.dupatta));
-    d.position.set(-0.13, 1.22, 0.135); d.rotation.z = 0.22; g.add(d);
+    const d = capsule(0.06, 0.45, lam(look.dupatta), 6); d.scale.set(0.9, 1, 0.4);
+    d.position.set(-0.12, 1.2, 0.13); d.rotation.z = 0.22; g.add(d);
   }
 
   // soft contact shadow under the feet
