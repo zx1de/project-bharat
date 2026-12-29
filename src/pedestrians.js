@@ -1,0 +1,389 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { CAR_R, CAR_CIRCLES } from './vehicle.js';
+import { makeBlobShadow } from './fx.js';
+
+const lam = (c) => new THREE.MeshLambertMaterial({ color: c });
+const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+
+const PR = 0.26;   // walker body radius
+const WALK = 1.3;  // m/s
+
+// ---------- low-poly pedestrian model ----------
+// Small original umbrella: thin pole + octagonal canopy in a muted colour.
+const UMB_COLORS = ['#3f4a5a', '#5a4a3f', '#44554a', '#5b3a3f', '#4b4f63', '#665a45'];
+function makeUmbrella(color) {
+  const u = new THREE.Group();
+  const dark = lam('#35322d');
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 1.32, 5), dark);
+  pole.position.y = 0.66; u.add(pole);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 5), dark);
+  handle.position.y = 0.03; u.add(handle);
+  const canopy = new THREE.Mesh(
+    new THREE.ConeGeometry(0.54, 0.24, 8, 1, true),
+    new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })
+  );
+  canopy.position.y = 1.34; u.add(canopy);
+  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5), dark);
+  tip.position.y = 1.51; u.add(tip);
+  return u;
+}
+
+export function buildPerson(look) {
+  const g = new THREE.Group();
+  g.rotation.order = 'YXZ';
+  const skin = lam(look.skin), shirt = lam(look.shirt), lower = lam(look.lower), hairM = lam(look.hair);
+  const shoe = lam('#232326');
+  const eye = new THREE.MeshBasicMaterial({ color: 0x140d09 });
+
+  let legs = null;
+  if (look.lowerType === 'pants') {
+    const mk = (side) => {
+      const p = new THREE.Group();
+      p.position.set(side * 0.105, 0.88, 0);
+      const leg = box(0.145, 0.78, 0.17, lower); leg.position.y = -0.39; p.add(leg);
+      const sh = box(0.155, 0.09, 0.26, shoe); sh.position.set(0, -0.815, 0.045); p.add(sh);
+      g.add(p); return p;
+    };
+    legs = [mk(-1), mk(1)];
+    const hips = box(0.40, 0.14, 0.23, lower); hips.position.y = 0.93; g.add(hips);
+    const torso = box(0.43, look.longKurta ? 0.72 : 0.56, 0.24, shirt);
+    torso.position.y = look.longKurta ? 1.12 : 1.17; g.add(torso);
+  } else {
+    // saree / long kameez: single lower block
+    const skirt = box(0.42, 1.08, 0.26, lower); skirt.position.y = 0.54; g.add(skirt);
+    [-1, 1].forEach((s) => {
+      const f = box(0.15, 0.08, 0.24, shoe); f.position.set(s * 0.10, 0.04, 0.10); g.add(f);
+    });
+    const torso = box(0.40, 0.44, 0.23, shirt); torso.position.y = 1.28; g.add(torso);
+  }
+
+  const mkArm = (side) => {
+    const p = new THREE.Group();
+    p.position.set(side * 0.265, 1.42, 0);
+    const sleeve = box(0.115, 0.26, 0.14, shirt); sleeve.position.y = -0.13; p.add(sleeve);
+    const fore = box(0.095, 0.28, 0.11, skin); fore.position.y = -0.39; p.add(fore);
+    const hand = box(0.09, 0.10, 0.10, skin); hand.position.y = -0.575; p.add(hand);
+    p.rotation.z = side * 0.06;
+    g.add(p); return p;
+  };
+  const arms = [mkArm(-1), mkArm(1)];
+
+  const neck = box(0.10, 0.09, 0.10, skin); neck.position.y = 1.50; g.add(neck);
+
+  const head = new THREE.Group();
+  head.position.y = 1.63;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), skin);
+  skull.scale.set(0.92, 1.06, 0.98); head.add(skull);
+  const hairMesh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 8), hairM);
+  hairMesh.scale.set(0.96, 0.80, 1.0); hairMesh.position.set(0, 0.075, -0.012); head.add(hairMesh);
+  if (look.bun) {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), hairM);
+    bun.position.set(0, 0.0, -0.15); head.add(bun);
+  }
+  if (look.moustache) {
+    const mo = box(0.09, 0.02, 0.03, hairM); mo.position.set(0, -0.045, 0.122); head.add(mo);
+  }
+  [-1, 1].forEach((s) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), eye);
+    e.position.set(s * 0.048, 0.02, 0.117); head.add(e);
+  });
+  g.add(head);
+
+  if (look.dupatta) {
+    const d = box(0.11, 0.62, 0.04, lam(look.dupatta));
+    d.position.set(-0.13, 1.22, 0.135); d.rotation.z = 0.22; g.add(d);
+  }
+
+  // soft contact shadow under the feet
+  const shadow = makeBlobShadow(0.44, 0.5);
+  shadow.position.set(0, 0.03, 0);
+  g.add(shadow);
+
+  g.scale.setScalar(look.scale || 1);
+  return { group: g, legs, arms, head, shadow };
+}
+
+// ---------- fixed routes on Peepal Gali footpaths ----------
+// Geometry: south footpath z 4..6.5 (gap at lane mouth x 1..5.5), north footpath z -6.5..-4,
+// zebra crossing x 6.43..9.25 across the main road.
+const PEOPLE = [
+  { skin: '#9a6a4a', shirt: '#e2d6b8', lower: '#d8d2c4', hair: '#1b1511', lowerType: 'pants', longKurta: true, moustache: true, scale: 1.0,
+    route: [[-8, 5.45], [-13.5, 5.45], [-17.2, 5.45]], idx: 1, dir: 1, side: -1 },
+  { skin: '#a97752', shirt: '#2f7a6d', lower: '#4a4a52', hair: '#1f1a15', lowerType: 'pants', scale: 0.98,
+    route: [[18.2, 5.45], [13.8, 5.45], [9.5, 5.45], [5.9, 5.45]], idx: 1, dir: 1, side: 1 },
+  { skin: '#8a5c40', shirt: '#c96a3a', lower: '#3d3e46', hair: '#191410', lowerType: 'pants', moustache: true, scale: 1.01,
+    route: [[0.7, -5.5], [5.5, -5.5], [11, -5.5], [15.5, -5.5], [18.3, -5.5]], idx: 2, dir: 1, side: -1 },
+  { skin: '#b07c58', shirt: '#4b5c8a', lower: '#8a7a5a', hair: '#2a2622', lowerType: 'pants', scale: 1.0,
+    // crosses the main road at the zebra, then walks the south-east footpath
+    route: [[7.2, -5.6], [7.2, -4.2], [7.2, 0], [7.2, 3.6], [7.2, 5.45], [10.5, 5.45], [14.2, 5.45]], idx: 1, dir: 1, side: 1 },
+  { skin: '#9d6d4d', shirt: '#7a2b55', lower: '#a83a72', hair: '#1a1310', lowerType: 'long', bun: true, dupatta: '#d9a53a', scale: 0.95,
+    route: [[8.5, 5.4], [8.5, 0], [8.5, -5.4], [4.8, -5.4]], idx: 1, dir: 1, side: -1 },
+  { skin: '#a06e4c', shirt: '#d9a53a', lower: '#b9822a', hair: '#231b16', lowerType: 'long', bun: true, scale: 0.95,
+    route: [[-11.6, -5.5], [-14.5, -5.5], [-17.9, -5.5]], idx: 1, dir: 1, side: 1 },
+];
+
+// Is a walker circle (PR) at (x, z) blocked by world boxes, the car, or another walker?
+function blockedAt(x, z, gy, world, car, peds, self) {
+  if (Math.abs(x) > 19.2 || Math.abs(z) > 19.2) return true;
+
+  const cols = world.colliders;
+  for (let i = 0; i < cols.length; i++) {
+    const c = cols[i];
+    if (c.y1 < gy + 0.25 || c.y0 > gy + 1.6) continue;
+    const nx = Math.max(c.x0, Math.min(x, c.x1));
+    const nz = Math.max(c.z0, Math.min(z, c.z1));
+    const dx = x - nx, dz = z - nz;
+    if (dx * dx + dz * dz < PR * PR) return true;
+  }
+
+  for (let i = 0; i < CAR_CIRCLES.length; i++) {
+    const c = car.toWorld(0, CAR_CIRCLES[i]);
+    const dx = x - c.x, dz = z - c.z;
+    const m = CAR_R + PR;
+    if (dx * dx + dz * dz < m * m) return true;
+  }
+
+  for (let i = 0; i < peds.length; i++) {
+    if (i === self) continue;
+    const p = peds[i];
+    const dx = x - p.x, dz = z - p.z;
+    if (dx * dx + dz * dz < 0.56 * 0.56) return true;
+  }
+  return false;
+}
+
+class Ped {
+  constructor(scene, cfg, world) {
+    const built = buildPerson(cfg);
+    this.model = built.group;
+    this.legs = built.legs;
+    this.arms = built.arms;
+    scene.add(this.model);
+
+    this.route = cfg.route;
+    this.idx = cfg.idx;
+    this.dir = cfg.dir;
+    this.side = cfg.side;
+
+    this.x = cfg.route[0][0]; this.z = cfg.route[0][1];
+    this.y = world.groundHeight(this.x, this.z);
+    this.rotY = 0;
+    this.dirX = 0; this.dirZ = 1;
+    this.speed = 0;
+    this.phase = 0;
+    this.look = 0;       // look-at-player timer
+    this.cool = 0;       // reaction cooldown
+    this.stunT = 0;      // hit reaction (punched / bumped)
+    this.startleT = 0;   // horn reaction (hurry aside)
+    this.sx = 0; this.sz = 0;
+    this.runNear = false;
+    this.time = 0;
+    this.umbrella = null; // rain prop, created by Pedestrians
+    this.model.position.set(this.x, this.y, this.z);
+  }
+}
+
+export class Pedestrians {
+  constructor(scene, world) {
+    this.list = PEOPLE.map((cfg, i) => {
+      const p = new Ped(scene, cfg, world);
+      // umbrellas pop up only while rain intensity is high (purely visual)
+      p.umbrella = makeUmbrella(UMB_COLORS[i % UMB_COLORS.length]);
+      p.umbrella.position.set(0.24, 0.84, 0.05);
+      p.umbrella.rotation.z = -0.14;
+      p.umbrella.visible = false;
+      p.model.add(p.umbrella);
+      p.phase = i * 1.7;
+      p.rotY = Math.atan2(cfg.route[cfg.idx][0] - p.x, cfg.route[cfg.idx][1] - p.z);
+      return p;
+    });
+  }
+
+  // flags: { inCar, running, jumped, rain }
+  update(dt, player, flags, world, car) {
+    const peds = this.list;
+    const umbOn = (flags.rain || 0) > 0.45;
+    for (let i = 0; i < peds.length; i++) {
+      const p = peds[i];
+      if (p.umbrella && p.umbrella.visible !== umbOn) p.umbrella.visible = umbOn;
+      this._step(peds[i], i, dt, player, flags, world, car, peds);
+    }
+  }
+
+  _step(p, i, dt, player, flags, world, car, peds) {
+    p.time += dt;
+    if (p.cool > 0) p.cool -= dt;
+    if (p.look > 0) p.look -= dt;
+    if (p.startleT > 0) p.startleT -= dt;
+
+    const dpx = player.x - p.x, dpz = player.z - p.z;
+    const pd = Math.hypot(dpx, dpz);
+
+    // hit reaction: stagger, stop, lean back and look at the attacker
+    if (p.stunT > 0) {
+      p.stunT -= dt;
+      p.speed += (0 - p.speed) * Math.min(1, 10 * dt);
+      if (pd > 0.05) {
+        const tgt = Math.atan2(dpx, dpz);
+        const df = Math.atan2(Math.sin(tgt - p.rotY), Math.cos(tgt - p.rotY));
+        p.rotY += df * Math.min(1, 10 * dt);
+      }
+      p.y += (world.groundHeight(p.x, p.z) - p.y) * Math.min(1, 12 * dt);
+      p.model.position.set(p.x, p.y, p.z);
+      p.model.rotation.y = p.rotY;
+      p.model.rotation.x = -0.3 * Math.min(1, p.stunT / 0.35);
+      p.model.rotation.z = 0;
+      p.arms[0].rotation.x = 0.5; p.arms[1].rotation.x = 0.6;
+      p.arms[0].rotation.z = -0.35; p.arms[1].rotation.z = 0.35;
+      if (p.legs) { p.legs[0].rotation.x = -0.12; p.legs[1].rotation.x = 0.16; }
+      return;
+    }
+
+    // --- basic reactions, only while Arjun is on foot ---
+    if (!flags.inCar) {
+      if (flags.jumped && pd < 6) { p.look = 1.4; p.cool = 2.2; }
+      if (flags.running && pd < 4.2) {
+        if (!p.runNear && p.look <= 0 && p.cool <= 0) { p.look = 1.1; p.cool = 2.4; }
+        p.runNear = true;
+      } else if (!flags.running || pd > 5.2) {
+        p.runNear = false;
+      }
+    } else {
+      p.runNear = false;
+    }
+
+    // --- current waypoint (ping-pong route) ---
+    let wp = p.route[p.idx];
+    let ddx = wp[0] - p.x, ddz = wp[1] - p.z;
+    let td = Math.hypot(ddx, ddz);
+    if (td < 0.3) {
+      let ni = p.idx + p.dir;
+      if (ni >= p.route.length) { p.dir = -1; ni = p.idx - 1; }
+      else if (ni < 0) { p.dir = 1; ni = p.idx + 1; }
+      if (ni >= 0 && ni < p.route.length && ni !== p.idx) p.idx = ni;
+      wp = p.route[p.idx];
+      ddx = wp[0] - p.x; ddz = wp[1] - p.z;
+      td = Math.hypot(ddx, ddz);
+    }
+    const wantX = td > 1e-4 ? ddx / td : 0, wantZ = td > 1e-4 ? ddz / td : 0;
+
+    // --- does Arjun block the path just ahead? ---
+    const startled = p.startleT > 0;
+    let blocked = false;
+    if (!startled && !flags.inCar && pd < 1.55) {
+      const ahead = dpx * wantX + dpz * wantZ;
+      const lateral = Math.abs(dpx * wantZ - dpz * wantX);
+      if (ahead > 0.15 && lateral < 0.85) blocked = true;
+    }
+
+    // --- steering with short probes: try straight, then sidestep angles ---
+    let moving = false;
+    let mx = 0, mz = 0;
+    const steerX = startled ? p.sx : wantX;
+    const steerZ = startled ? p.sz : wantZ;
+    if (startled || (p.look <= 0 && !blocked)) {
+      const base = Math.atan2(steerX, steerZ);
+      const angles = [0, p.side * 0.42, -p.side * 0.42, p.side * 0.85, -p.side * 0.85, p.side * 1.25, -p.side * 1.25];
+      for (let k = 0; k < angles.length; k++) {
+        const a = base + angles[k];
+        const cx = Math.sin(a), cz = Math.cos(a);
+        if (!blockedAt(p.x + cx * 0.65, p.z + cz * 0.65, p.y, world, car, peds, i) &&
+            !blockedAt(p.x + cx * 1.35, p.z + cz * 1.35, p.y, world, car, peds, i)) {
+          mx = cx; mz = cz; moving = true;
+          if (!startled && k > 0) p.side = angles[k] > 0 ? 1 : -1; // remember the side that worked
+          break;
+        }
+      }
+    }
+
+    // --- move (short speed ramp, so stops look natural) ---
+    const moveSpeed = startled ? 2.5 : WALK;
+    if (moving) { p.dirX = mx; p.dirZ = mz; }
+    p.speed += ((moving ? moveSpeed : 0) - p.speed) * Math.min(1, (startled ? 11 : 8) * dt);
+    if (p.speed > 0.02) {
+      p.x = Math.max(-19.2, Math.min(19.2, p.x + p.dirX * p.speed * dt));
+      p.z = Math.max(-19.2, Math.min(19.2, p.z + p.dirZ * p.speed * dt));
+    }
+
+    // --- facing: look at Arjun when reacting or blocked, else walk direction ---
+    const looking = (p.look > 0 || blocked) && !flags.inCar && pd > 0.05;
+    let fx, fz;
+    if (looking) { fx = dpx / pd; fz = dpz / pd; }
+    else if (moving || p.speed > 0.05) { fx = p.dirX; fz = p.dirZ; }
+    else { fx = wantX; fz = wantZ; }
+    if (fx !== 0 || fz !== 0) {
+      const target = Math.atan2(fx, fz);
+      const diff = Math.atan2(Math.sin(target - p.rotY), Math.cos(target - p.rotY));
+      p.rotY += diff * Math.min(1, 9 * dt);
+    }
+
+    // --- ground follow + looping walk animation ---
+    const gy = world.groundHeight(p.x, p.z);
+    p.y += (gy - p.y) * Math.min(1, 12 * dt);
+
+    p.phase += dt * (3.2 + p.speed * 3.4);
+    const s = Math.sin(p.phase);
+    if (p.legs) {
+      const amp = Math.min(0.62, p.speed * 0.45);
+      p.legs[0].rotation.x = s * amp;
+      p.legs[1].rotation.x = -s * amp;
+      p.arms[0].rotation.x = -s * amp * 0.8;
+      p.arms[1].rotation.x = s * amp * 0.8;
+    } else {
+      const amp = Math.min(0.5, p.speed * 0.38);
+      p.arms[0].rotation.x = -s * amp * 0.7;
+      p.arms[1].rotation.x = s * amp * 0.7;
+      p.model.rotation.z = s * amp * 0.06;
+    }
+
+    p.model.rotation.x = 0;
+    p.model.position.set(p.x, p.y, p.z);
+    p.model.rotation.y = p.rotY;
+  }
+
+  // Horn reaction: pedestrians within radius hurry aside for a moment
+  startle(x, z, radius = 7) {
+    for (const p of this.list) {
+      if (p.stunT > 0) continue;
+      const dx = p.x - x, dz = p.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d > radius || d < 1e-3) continue;
+      const nx = dx / d, nz = dz / d;
+      const side = (p.phase % 2 < 1) ? 1 : -1;
+      const tx = -nz * side, tz = nx * side;
+      let vx = nx * 0.45 + tx * 0.89, vz = nz * 0.45 + tz * 0.89;
+      const m = Math.hypot(vx, vz) || 1;
+      p.sx = vx / m;
+      p.sz = vz / m;
+      p.startleT = 0.9;
+      p.look = 0;
+      p.runNear = false;
+    }
+  }
+
+  nearest(x, z, maxDist) {
+    let best = null, bd = maxDist;
+    for (const p of this.list) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+
+  // Arjun's punch: returns the pedestrians it connected with
+  tryHit(player) {
+    const victims = [];
+    const fx = Math.sin(player.rotY), fz = Math.cos(player.rotY);
+    for (const p of this.list) {
+      const dx = p.x - player.x, dz = p.z - player.z;
+      const d = Math.hypot(dx, dz) || 1e-4;
+      if (d > 1.7) continue;
+      if ((dx * fx + dz * fz) / d < 0.4) continue;
+      p.stunT = 0.9;
+      p.look = 0;
+      p.runNear = false;
+      victims.push(p);
+    }
+    return victims;
+  }
+}

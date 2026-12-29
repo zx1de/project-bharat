@@ -1,0 +1,200 @@
+// Full-screen paper map of Nayapur's Peepal Gali block.
+// Opened with M (or the MAP button on touch); the game pauses in main while open.
+const PAPER = '#ecdfbf';
+const ROAD = '#8f8c86';
+const LANE = '#9b978f';
+const BLOCK = '#d9c39a';
+const BLOCK_EDGE = '#a98f63';
+const FONT = '700 11px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif';
+
+const BLOCKS = [
+  // north side
+  [-19.6, -16, -11, -6.5], [-11, -16, -2.2, -6.5], [-2.2, -16, 6.2, -6.5], [6.2, -16, 19.6, -6.5],
+  // south side
+  [-9, 6.5, 1, 14], [5.5, 6.5, 12, 14], [12, 6.5, 19.6, 15], [1, 16, 5.5, 20],
+];
+
+const PINS = [
+  { x: -13, z: 9.4, label: "Arjun's Garage", color: '#1f7a6a', align: 'above' },
+  { x: 9.3, z: 6.2, label: 'Meher Printers', color: '#a4462c', align: 'right' },
+  { x: 3.4, z: 14.2, label: 'Peepal Chai Stall', color: '#a4462c', align: 'below' },
+  { x: 18.6, z: 6.0, label: 'Railway Yard', color: '#a4462c', align: 'left' },
+];
+
+export class MapScreen {
+  constructor(pose, mission) {
+    this.pose = pose;       // () => { x, z, rot }
+    this.mission = mission; // mapTarget() => { x, z } | null
+    this.open = false;
+    this.el = document.getElementById('mapScreen');
+    this.canvas = document.getElementById('mapCanvas');
+    this.ctx = this.canvas.getContext('2d');
+
+    document.getElementById('mapClose').addEventListener('click', () => this.close());
+    document.getElementById('btnMap').addEventListener('click', () => this.openMap());
+    window.addEventListener('resize', () => { if (this.open) this.draw(); });
+  }
+
+  openMap() {
+    if (this.open) return;
+    this.open = true;
+    this.el.hidden = false;
+    requestAnimationFrame(() => this.draw());
+  }
+
+  close() {
+    if (!this.open) return;
+    this.open = false;
+    this.el.hidden = true;
+  }
+
+  toggle() { this.open ? this.close() : this.openMap(); }
+
+  draw() {
+    if (!this.open) return;
+    const wrap = this.canvas.parentElement;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    if (W < 10 || H < 10) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = Math.round(W * dpr);
+    this.canvas.height = Math.round(H * dpr);
+    const g = this.ctx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    g.fillStyle = PAPER;
+    g.fillRect(0, 0, W, H);
+
+    // uniform world -> map transform (x east/right, z south/down)
+    const wx0 = -21, wx1 = 21, wz0 = -17, wz1 = 21.5;
+    const pad = 12;
+    const s = Math.min((W - pad * 2) / (wx1 - wx0), (H - pad * 2) / (wz1 - wz0));
+    const ox = (W - (wx1 - wx0) * s) / 2, oy = (H - (wz1 - wz0) * s) / 2;
+    const X = (x) => ox + (x - wx0) * s;
+    const Y = (z) => oy + (z - wz0) * s;
+    const rect = (x0, z0, x1, z1) => g.fillRect(X(x0), Y(z0), (x1 - x0) * s, (z1 - z0) * s);
+
+    // building blocks (tan)
+    g.fillStyle = BLOCK;
+    g.strokeStyle = BLOCK_EDGE;
+    g.lineWidth = 1;
+    for (const [x0, z0, x1, z1] of BLOCKS) {
+      g.beginPath();
+      g.rect(X(x0), Y(z0), (x1 - x0) * s, (z1 - z0) * s);
+      g.fill();
+      g.stroke();
+    }
+
+    // Arjun's garage (open shell) — outlined in teal
+    g.save();
+    g.fillStyle = '#e7d9b8';
+    g.strokeStyle = '#1f7a6a';
+    g.lineWidth = 1.5;
+    g.setLineDash([4, 3]);
+    g.beginPath();
+    g.rect(X(-17), Y(6.5), 8 * s, 5.5 * s);
+    g.fill();
+    g.stroke();
+    g.restore();
+
+    // main road band + Peepal Gali lane branching south
+    g.fillStyle = ROAD;
+    rect(-20, -4, 20, 4);
+    g.fillStyle = LANE;
+    rect(1, 4, 5.5, 16);
+
+    // road markings: centre dashes, lane dashes, zebra crossing
+    g.fillStyle = '#efe7d2';
+    for (let x = -18; x <= 18; x += 4) rect(x - 0.9, -0.07, x + 0.9, 0.07);
+    for (let z = 8.4; z <= 15.4; z += 2.2) rect(3.19, z - 0.55, 3.31, z + 0.55);
+    for (let i = 0; i < 5; i++) rect(6.6 + i * 0.62, -3.6, 6.94 + i * 0.62, 3.6);
+
+    // mission objective ring (amber)
+    const tg = this.mission.mapTarget();
+    if (tg) {
+      const mx = X(tg.x), my = Y(tg.z);
+      g.save();
+      g.strokeStyle = '#d9821a';
+      g.fillStyle = 'rgba(217,130,26,0.16)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.arc(mx, my, Math.max(10, s * 1.4), 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+
+    // labelled pins
+    for (const pin of PINS) {
+      this._pin(g, X(pin.x), Y(pin.z), pin, W, H, s);
+    }
+
+    // blue player arrow (position + heading)
+    const p = this.pose();
+    g.save();
+    g.translate(X(p.x), Y(p.z));
+    g.rotate(Math.atan2(Math.cos(p.rot), Math.sin(p.rot)));
+    g.fillStyle = '#1f6fd6';
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(12, 0);
+    g.lineTo(-8, -7);
+    g.lineTo(-3, 0);
+    g.lineTo(-8, 7);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+
+  _pin(g, px, py, pin, W, H, s) {
+    const r = Math.max(4.5, Math.min(7, s * 0.62));
+    const cy = py - r * 1.2;
+
+    g.save();
+    g.fillStyle = pin.color;
+    g.strokeStyle = '#fff8e6';
+    g.lineWidth = 1.5;
+    // pointed tail down to the exact location
+    g.beginPath();
+    g.moveTo(px, py);
+    g.lineTo(px - r * 0.8, cy);
+    g.lineTo(px + r * 0.8, cy);
+    g.closePath();
+    g.fill();
+    g.beginPath();
+    g.arc(px, cy, r, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#fff8e6';
+    g.beginPath();
+    g.arc(px, cy, r * 0.34, 0, Math.PI * 2);
+    g.fill();
+
+    // label chip
+    g.font = FONT;
+    g.textBaseline = 'middle';
+    const tw = g.measureText(pin.label).width;
+    const bw = tw + 12, bh = 18;
+    let bx, by;
+    if (pin.align === 'above') { bx = px - bw / 2; by = cy - r - 6 - bh; }
+    else if (pin.align === 'below') { bx = px - bw / 2; by = py + 5; }
+    else if (pin.align === 'left') { bx = px - r - 8 - bw; by = cy - bh / 2; }
+    else { bx = px + r + 8; by = cy - bh / 2; }
+    bx = Math.max(6, Math.min(W - bw - 6, bx));
+    by = Math.max(6, Math.min(H - bh - 6, by));
+
+    g.fillStyle = 'rgba(250,243,224,0.95)';
+    g.strokeStyle = 'rgba(90,72,45,0.6)';
+    g.lineWidth = 1;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(bx, by, bw, bh, 4); else g.rect(bx, by, bw, bh);
+    g.fill();
+    g.stroke();
+
+    g.fillStyle = '#33291c';
+    g.fillText(pin.label, bx + 6, by + bh / 2 + 0.5);
+    g.restore();
+  }
+}
