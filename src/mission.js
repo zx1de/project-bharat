@@ -229,6 +229,31 @@ const REWARD7 = 900;
 const CLUE7_HI = 'अगला काम: कल सुबह, नयापुर पुलिस चौकी के बाहर — बंदरगाह मालिक के खिलाफ रिपोर्ट दर्ज करानी है।';
 const CLUE7_EN = 'Next job: tomorrow morning, outside Nayapur police post — file a report against the dock owner.';
 
+// ---------- next mission: Nayapur Police Post ----------
+const POST = { x: -18.5, z: 5.92 };          // duty officer outside the Nayapur police post
+const POST_RING = { rx: -18.5, ry: 0.18, rz: 5.0 };
+
+const STEPS8 = [
+  { hi: 'नयापुर पुलिस चौकी पहुँचो — दक्षिण-पश्चिम फुटपाथ', en: 'Reach the Nayapur police post on the south-west footpath' },
+  { hi: 'ड्यूटी ऑफिसर के पास रिपोर्ट दर्ज कराओ', en: 'File the report with the duty officer' },
+];
+
+const DUTY_LOOK = {
+  skin: '#9c6c4a', shirt: '#c2b184', lower: '#4c4a3a', hair: '#1a1512',
+  lowerType: 'pants', moustache: true, scale: 1.0,
+};
+
+const POST_CARDS = [
+  { sp: 'ड्यूटी ऑफिसर · DUTY OFFICER', hi: 'हाँ, बोलो? चौकी पर इतनी सुबह कौन मुसीबत लेकर आया है?', en: 'Yes, speak? Who brings trouble to the post this early?' },
+  { sp: 'अर्जुन · ARJUN', hi: 'बंदरगाह मालिक के खिलाफ रिपोर्ट दर्ज करानी है — टोइंग का पैसा, गोदाम का हिसाब, सब उसी के नाम।', en: 'I need a report filed against the dock owner — the towing money, the warehouse accounts, all in his name.' },
+  { sp: 'ड्यूटी ऑफिसर · DUTY OFFICER', hi: 'मेहता का हिसाब और हरीश की कॉपी — यह तो पक्का सबूत है। रिपोर्ट लिख ली गई; उस मालिक को अब चौकी बुलाना पड़ेगा।', en: 'Mehta’s ledger and Harish’s copy — solid proof. The report is written; that owner will have to be called to the post now.' },
+  { sp: 'ड्यूटी ऑफिसर · DUTY OFFICER', hi: 'यह लो, चौकी की तरफ़ से कुछ मदद — और एक बात: असली हिसाब उसकी हवेली में ही छिपा है।', en: 'Take this from the post — and one thing: the real accounts are hidden in his mansion.' },
+];
+
+const REWARD8 = 850;
+const CLUE8_HI = 'अगला काम: कल शाम, बंदरगाह मालिक की हवेली — वहीं असली हिसाब छिपा है।';
+const CLUE8_EN = 'Next job: tomorrow evening, the dock owner’s mansion — the real accounts are hidden there.';
+
 export class Mission {
   constructor(scene, world, ring, showToast) {
     this.ring = ring;
@@ -284,6 +309,13 @@ export class Mission {
     this.m7pending = false;
     this.clue7Hi = '';
 
+    // next mission state (Nayapur Police Post)
+    this.m8active = false;
+    this.m8done = false;
+    this.m8step = 0;
+    this.m8pending = false;
+    this.clue8Hi = '';
+
     this.queue = [];
     this.qi = 0;
     this.afterQueue = null;
@@ -297,6 +329,7 @@ export class Mission {
     this._buildMission5Props(scene, world);
     this._buildMission6Props(scene, world);
     this._buildMission7Props(scene, world);
+    this._buildMission8Props(scene, world);
 
     // HUD / dialogue DOM
     this.objKicker = document.getElementById('objKicker');
@@ -533,6 +566,62 @@ export class Mission {
     g.visible = false;
     scene.add(g);
     this.dockGrp = g;
+  }
+
+  _buildMission8Props(scene, world) {
+    const g = new THREE.Group();
+    const G = 0.15;
+
+    // small police post gate/sign on the south-west footpath
+    const postMat = lam('#3c4a66'), boardMat = lam('#1c3f8f');
+    const postAt = (x) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.3, 0.14), postMat);
+      m.position.set(x, G + 1.15, 6.36); g.add(m);
+    };
+    postAt(-19.7); postAt(-17.3);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.64, 0.08), boardMat);
+    board.position.set(-18.5, G + 2.28, 6.36); g.add(board);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.46, 0.52),
+      new THREE.MeshBasicMaterial({ map: signTexture('नयापुर पुलिस चौकी', 'NAYAPUR POLICE POST', '#1c3f8f', '#ffffff') })
+    );
+    sign.position.set(-18.5, G + 2.28, 6.3);
+    sign.rotation.y = Math.PI;
+    g.add(sign);
+    // blue/white boom barrier across the front
+    for (let i = 0; i < 5; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.1, 0.08),
+        i % 2 === 0 ? lam('#e8e6dd') : lam('#1c3f8f')
+      );
+      seg.position.set(-19.45 + i * 0.42, G + 0.95, 6.34);
+      g.add(seg);
+    }
+    // notice board fixed to the right post
+    const notice = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.12), lam('#d9d3c0'));
+    notice.position.set(-17.3, G + 1.52, 6.24); g.add(notice);
+
+    // duty officer waits in front of the post
+    const db = buildPerson(DUTY_LOOK);
+    const capMat = lam('#5f5330'), capDark = lam('#262115');
+    const badgeMat = new THREE.MeshBasicMaterial({ color: '#d8b14a' });
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.158, 0.11, 10), capMat);
+    crown.position.set(0, 0.128, -0.005); db.head.add(crown);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.03, 10), capMat);
+    top.position.set(0, 0.195, -0.005); db.head.add(top);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.163, 0.035, 10), capDark);
+    band.position.set(0, 0.088, -0.005); db.head.add(band);
+    const peak = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.15), capDark);
+    peak.position.set(0, 0.078, 0.155); peak.rotation.x = 0.18; db.head.add(peak);
+    const badgeM = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.02), badgeMat);
+    badgeM.position.set(0, 0.135, 0.148); db.head.add(badgeM);
+    db.group.position.set(POST.x, world.groundHeight(POST.x, POST.z), POST.z);
+    db.group.rotation.y = Math.PI; // faces the road from the south footpath
+    g.add(db.group);
+
+    g.visible = false;
+    scene.add(g);
+    this.policeGrp = g;
   }
 
   _setTruckVisible(on) {
@@ -825,11 +914,41 @@ export class Mission {
     this.clue7Hi = CLUE7_HI;
     this.render();
     this.showToast(`मिशन पूरा — ₹${REWARD7} मिले`);
+    this.m8pending = true;
     this._open([
       {
         sp: 'मिशन पूरा · DOCK WAREHOUSE',
         hi: `पुरस्कार: ₹${REWARD7} · ${CLUE7_HI}`,
         en: `Reward: ₹${REWARD7} · ${CLUE7_EN}`,
+      },
+    ], () => this.startMission8());
+  }
+
+  // ---------- next mission: Nayapur Police Post ----------
+  startMission8() {
+    if (this.m8active) return;
+    this.m8pending = false;
+    this.m8active = true;
+    this.m8done = false;
+    this.m8step = 0;
+    if (this.policeGrp) this.policeGrp.visible = true;
+    this.render();
+  }
+
+  _finish8() {
+    this.m8done = true;
+    this.m8step = 2;
+    this.money += REWARD8;
+    this.moneyVal.textContent = String(this.money);
+    stats.missionDone();
+    this.clue8Hi = CLUE8_HI;
+    this.render();
+    this.showToast(`मिशन पूरा — ₹${REWARD8} मिले`);
+    this._open([
+      {
+        sp: 'मिशन पूरा · NAYAPUR POLICE POST',
+        hi: `पुरस्कार: ₹${REWARD8} · ${CLUE8_HI}`,
+        en: `Reward: ₹${REWARD8} · ${CLUE8_EN}`,
       },
     ], null);
   }
@@ -839,6 +958,13 @@ export class Mission {
   nearestAction(player) {
     if (this.inDialog()) return null;
     const px = player.x, pz = player.z;
+    if (this.m8active) {
+      if (this.m8done || this.m8step !== 1) return null;
+      if (this._d(POST, px, pz) < 2.3) {
+        return { key: 'post', label: coarse ? 'BAAT KARO' : 'E dabao · रिपोर्ट दर्ज कराओ' };
+      }
+      return null;
+    }
     if (this.m7active) {
       if (this.m7done || this.m7step !== 1) return null;
       if (this._d(DOCK, px, pz) < 2.3) {
@@ -899,6 +1025,13 @@ export class Mission {
 
   interact(player) {
     if (this.inDialog()) return;
+    if (this.m8active) {
+      if (this.m8done || this.m8step !== 1) return;
+      if (this._d(POST, player.x, player.z) < 2.3) {
+        this._open(POST_CARDS, () => this._finish8());
+      }
+      return;
+    }
     if (this.m7active) {
       if (this.m7done || this.m7step !== 1) return;
       if (this._d(DOCK, player.x, player.z) < 2.3) {
@@ -967,11 +1100,14 @@ export class Mission {
     if (this.m5pending && !this.m5active) this.startMission5();
     if (this.m6pending && !this.m6active) this.startMission6();
     if (this.m7pending && !this.m7active) this.startMission7();
+    if (this.m8pending && !this.m8active) this.startMission8();
     this.render();
   }
 
   // ---------- pause menu / save support ----------
   displayName() {
+    if (this.m8done) return 'Nayapur Police Post — पूरा';
+    if (this.m8active || this.m8pending) return 'Nayapur Police Post';
     if (this.m7done) return 'Dock Warehouse — पूरा';
     if (this.m7active || this.m7pending) return 'Dock Warehouse';
     if (this.m6done) return 'Hotel Surya — पूरा';
@@ -1066,8 +1202,19 @@ export class Mission {
         : m7status === 'cur' ? (STEPS7[this.m7step] ? STEPS7[this.m7step].en : 'In progress') : 'Not started yet',
     };
 
+    const m8status = this.m8done ? 'done' : (this.m8active || this.m8pending ? 'cur' : 'todo');
+    const m8 = {
+      name: 'Nayapur Police Post',
+      status: m8status,
+      hi: m8status === 'done' ? 'ड्यूटी ऑफिसर ने बंदरगाह मालिक के खिलाफ रिपोर्ट दर्ज कर ली'
+        : m8status === 'cur' ? (STEPS8[this.m8step] ? STEPS8[this.m8step].hi : 'चालू') : 'अभी शुरू नहीं हुआ',
+      en: m8status === 'done' ? 'Duty officer filed the report against the dock owner'
+        : m8status === 'cur' ? (STEPS8[this.m8step] ? STEPS8[this.m8step].en : 'In progress') : 'Not started yet',
+    };
+
     let clue = '';
-    if (this.m7done) clue = this.clue7Hi;
+    if (this.m8done) clue = this.clue8Hi;
+    else if (this.m7done) clue = this.clue7Hi;
     else if (this.m6done) clue = this.clue6Hi;
     else if (this.m5done) clue = this.clue5Hi;
     else if (this.m4done) clue = this.clue4Hi;
@@ -1075,7 +1222,7 @@ export class Mission {
     else if (this.m2done) clue = this.clue2Hi;
     else if (this.done) clue = this.clueHi;
 
-    return { rows: [m1, m2, m3, m4, m5, m6, m7], clue };
+    return { rows: [m1, m2, m3, m4, m5, m6, m7, m8], clue };
   }
 
   snapshot() {
@@ -1115,6 +1262,12 @@ export class Mission {
       m7step: this.m7step,
       m7pending: this.m7pending,
       clue7Hi: this.clue7Hi,
+      m8active: this.m8active,
+      m8done: this.m8done,
+      m8step: this.m8step,
+      m8pending: this.m8pending,
+      clue8Hi: this.clue8Hi,
+      policeVisible: this.policeGrp.visible,
       dockVisible: this.dockGrp.visible,
       hotelVisible: this.hotelGrp.visible,
       bankVisible: this.bankGrp.visible,
@@ -1166,6 +1319,11 @@ export class Mission {
     this.m7step = Math.max(0, Math.min(2, s.m7step | 0));
     this.m7pending = !!s.m7pending;
     this.clue7Hi = s.clue7Hi || '';
+    this.m8active = !!s.m8active;
+    this.m8done = !!s.m8done;
+    this.m8step = Math.max(0, Math.min(2, s.m8step | 0));
+    this.m8pending = !!s.m8pending;
+    this.clue8Hi = s.clue8Hi || '';
     this.money = s.money | 0;
     this.moneyVal.textContent = String(this.money);
     this.receipt.visible = s.receiptVisible !== false;
@@ -1175,6 +1333,7 @@ export class Mission {
     this.bankGrp.visible = !!s.bankVisible || this.m5active || this.m5done;
     this.hotelGrp.visible = !!s.hotelVisible || this.m6active || this.m6done;
     this.dockGrp.visible = !!s.dockVisible || this.m7active || this.m7done;
+    this.policeGrp.visible = !!s.policeVisible || this.m8active || this.m8done;
     const truckOn = !!s.truckVisible || this.m3active || this.m3done;
     this._setTruckVisible(truckOn);
     this.bundle.visible = !!s.bundleVisible && truckOn;
@@ -1260,6 +1419,20 @@ export class Mission {
       this.m7step = 0;
       this.dockGrp.visible = true;
     }
+    if (this.m8pending && !this.m8active) {
+      this.m8pending = false;
+      this.m8active = true;
+      this.m8done = false;
+      this.m8step = 0;
+      this.policeGrp.visible = true;
+    }
+    // saves made before Nayapur Police Post existed: move straight on from a finished Dock Warehouse
+    if (this.m7done && s.m8active === undefined && !this.m8active) {
+      this.m8active = true;
+      this.m8done = false;
+      this.m8step = 0;
+      this.policeGrp.visible = true;
+    }
     this.render();
   }
 
@@ -1279,6 +1452,22 @@ export class Mission {
   }
 
   render() {
+    if (this.m8active) {
+      this.objKicker.textContent = 'मिशन · NAYAPUR POLICE POST';
+      const doneCount = this.m8done ? STEPS8.length : this.m8step;
+      const cur = this.m8done ? -1 : this.m8step;
+      this._renderList(STEPS8, doneCount, cur);
+      if (this.m8done) {
+        this.objTitle.textContent = 'मिशन पूरा — Nayapur Police Post';
+        this.objDist.textContent = this.clue8Hi;
+        this._distTxt = this.clue8Hi;
+      } else {
+        this.objTitle.textContent = STEPS8[this.m8step].hi;
+        this.objDist.textContent = '—';
+        this._distTxt = '';
+      }
+      return;
+    }
     if (this.m7active) {
       this.objKicker.textContent = 'मिशन · DOCK WAREHOUSE';
       const doneCount = this.m7done ? STEPS7.length : this.m7step;
@@ -1393,6 +1582,10 @@ export class Mission {
 
   // current objective spot for the city map (null when on the choice step or between missions)
   mapTarget() {
+    if (this.m8active) {
+      if (this.m8done) return null;
+      return { x: POST.x, z: POST.z };
+    }
     if (this.m7active) {
       if (this.m7done) return null;
       return { x: DOCK.x, z: DOCK.z };
@@ -1426,7 +1619,15 @@ export class Mission {
   update(dt, player) {
     const ring = this.ring;
     let act = null;
-    if (this.m7active) {
+    if (this.m8active) {
+      if (!this.m8done) {
+        act = { rx: POST_RING.rx, ry: POST_RING.ry, rz: POST_RING.rz, px: POST.x, pz: POST.z };
+        if (this.m8step === 0 && this._d(POST, player.x, player.z) < 2.6) {
+          this.m8step = 1;
+          this.render();
+        }
+      }
+    } else if (this.m7active) {
       if (!this.m7done) {
         act = { rx: DOCK_RING.rx, ry: DOCK_RING.ry, rz: DOCK_RING.rz, px: DOCK.x, pz: DOCK.z };
         if (this.m7step === 0 && this._d(DOCK, player.x, player.z) < 2.6) {
