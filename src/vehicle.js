@@ -107,7 +107,7 @@ function buildHatchback() {
   // wheels: axle along X, so rotation.x spins them
   const ws_ = makeWheelSet(g, 0.31, 0.21, 0.185, [[-0.7, 1.1], [0.7, 1.1], [-0.7, -1.15], [0.7, -1.15]]);
 
-  return { group: g, front: [ws_[0].pivot, ws_[1].pivot], spins: ws_.map((w) => w.mesh) };
+  return { group: g, front: [ws_[0].pivot, ws_[1].pivot], spins: ws_.map((w) => w.mesh), paintMat: bodyMat };
 }
 
 // Original low-poly auto-rickshaw (lighter than the hatchback). Local forward = +Z.
@@ -177,6 +177,7 @@ export function buildAuto() {
     group: g,
     front: [wheels[0].pivot],
     spins: wheels.map((w) => w.mesh),
+    paintMat: green,
     circles: AUTO_CIRCLES,
     radius: AUTO_R,
     phys: AUTO_PHYS,
@@ -213,6 +214,7 @@ export class Vehicle {
     this.wheelR = built.wheelR || WHEEL_R;
     this.halfLen = built.halfLen || 1.8;
     this.isAuto = !!built.isAuto;
+    this.paintMat = built.paintMat || null;
     scene.add(this.model);
     enableShadows(this.model);
 

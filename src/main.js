@@ -15,6 +15,7 @@ import { Weather } from './weather.js';
 import { PauseMenu } from './pause.js';
 import { Radio } from './radio.js';
 import { GarageRepair } from './garage.js';
+import { PaintShelf } from './paint.js';
 import { FareRides } from './fares.js';
 import { SettingsScreen } from './settings.js';
 import { AmmoCounter } from './ammo.js';
@@ -98,6 +99,7 @@ const thugs = new Thugs(scene, world);
 const police = new Police(scene, world, peds, traffic);
 const mission = new Mission(scene, world, world.goal.ring, showToast);
 const garage = new GarageRepair(scene, vehicles, mission, showToast);
+const paintShelf = new PaintShelf(scene, vehicles, mission);
 const fares = new FareRides(scene, world, mission, showToast);
 const ammoCounter = new AmmoCounter(scene, world, mission, showToast);
 const barber = new BarberShop(scene, world, mission, player);
@@ -691,6 +693,7 @@ function frame() {
           const actNow = mission.nearestAction(player);
           if (actNow) mission.interact(player);
           else if (garage.nearestAction(player)) garage.interact(player);
+          else if (paintShelf.nearestAction(player)) paintShelf.interact(player);
           else if (ammoCounter.nearestAction(player)) ammoCounter.interact(player);
           else if (barber.nearestAction(player)) barber.interact(player);
           else if (chaiStall.nearestAction(player)) chaiStall.interact(player);
@@ -765,12 +768,13 @@ function frame() {
     }
     const act = (mode === 'foot' && !mission.inDialog()) ? mission.nearestAction(player) : null;
     const gAct = (!act && mode === 'foot' && !mission.inDialog()) ? garage.nearestAction(player) : null;
-    const aAct = (!act && !gAct && mode === 'foot' && !mission.inDialog()) ? ammoCounter.nearestAction(player) : null;
-    const bAct = (!act && !gAct && !aAct && mode === 'foot' && !mission.inDialog()) ? barber.nearestAction(player) : null;
-    const chAct = (!act && !gAct && !aAct && !bAct && mode === 'foot' && !mission.inDialog()) ? chaiStall.nearestAction(player) : null;
-    const cAct = (!act && !gAct && !aAct && !bAct && !chAct && mode === 'foot' && !mission.inDialog()) ? cashBundles.nearestAction(player) : null;
+    const pAct = (!act && !gAct && mode === 'foot' && !mission.inDialog()) ? paintShelf.nearestAction(player) : null;
+    const aAct = (!act && !gAct && !pAct && mode === 'foot' && !mission.inDialog()) ? ammoCounter.nearestAction(player) : null;
+    const bAct = (!act && !gAct && !pAct && !aAct && mode === 'foot' && !mission.inDialog()) ? barber.nearestAction(player) : null;
+    const chAct = (!act && !gAct && !pAct && !aAct && !bAct && mode === 'foot' && !mission.inDialog()) ? chaiStall.nearestAction(player) : null;
+    const cAct = (!act && !gAct && !pAct && !aAct && !bAct && !chAct && mode === 'foot' && !mission.inDialog()) ? cashBundles.nearestAction(player) : null;
     const fareAct = (mode === 'car' && driven && driven.isAuto) ? fares.boardAction(driven) : null;
-    const action = act || gAct || aAct || bAct || chAct || cAct || fareAct;
+    const action = act || gAct || pAct || aAct || bAct || chAct || cAct || fareAct;
     const nearAct = !!action;
     if (nearAct !== lastNearAct) {
       lastNearAct = nearAct;
