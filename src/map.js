@@ -8,10 +8,14 @@ const BLOCK_EDGE = '#a98f63';
 const FONT = '700 11px system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif';
 
 const BLOCKS = [
-  // north side
+  // north side (front row)
+  [-34, -16, -27.3, -6.5], [-27.3, -16, -20, -6.5],
   [-19.6, -16, -11, -6.5], [-11, -16, -2.2, -6.5], [-2.2, -16, 6.2, -6.5], [6.2, -16, 19.6, -6.5],
+  [20, -16, 27, -6.5], [27, -16, 34, -6.5],
   // south side
+  [-34, 6.5, -27, 15], [-23, 6.5, -20, 14], [-27, 16.2, -23, 22],
   [-9, 6.5, 1, 14], [5.5, 6.5, 12, 14], [12, 6.5, 19.6, 15], [1, 16, 5.5, 20],
+  [20.3, 6.5, 27, 14], [27.4, 6.5, 34, 15.5],
 ];
 
 const PINS = [
@@ -66,7 +70,7 @@ export class MapScreen {
     g.fillRect(0, 0, W, H);
 
     // uniform world -> map transform (x east/right, z south/down)
-    const wx0 = -21, wx1 = 21, wz0 = -17, wz1 = 21.5;
+    const wx0 = -36, wx1 = 36, wz0 = -23, wz1 = 23;
     const pad = 12;
     const s = Math.min((W - pad * 2) / (wx1 - wx0), (H - pad * 2) / (wz1 - wz0));
     const ox = (W - (wx1 - wx0) * s) / 2, oy = (H - (wz1 - wz0) * s) / 2;
@@ -97,16 +101,18 @@ export class MapScreen {
     g.stroke();
     g.restore();
 
-    // main road band + Peepal Gali lane branching south
+    // main road band + Peepal Gali and Meera Gali lanes branching south
     g.fillStyle = ROAD;
-    rect(-20, -4, 20, 4);
+    rect(-34, -4, 34, 4);
     g.fillStyle = LANE;
     rect(1, 4, 5.5, 16);
+    rect(-27, 4, -23, 16);
 
     // road markings: centre dashes, lane dashes, zebra crossing
     g.fillStyle = '#efe7d2';
-    for (let x = -18; x <= 18; x += 4) rect(x - 0.9, -0.07, x + 0.9, 0.07);
+    for (let x = -32; x <= 32; x += 4) rect(x - 0.9, -0.07, x + 0.9, 0.07);
     for (let z = 8.4; z <= 15.4; z += 2.2) rect(3.19, z - 0.55, 3.31, z + 0.55);
+    for (let z = 7.2; z <= 15.4; z += 2.2) rect(-25.06, z - 0.55, -24.94, z + 0.55);
     for (let i = 0; i < 5; i++) rect(6.6 + i * 0.62, -3.6, 6.94 + i * 0.62, 3.6);
 
     // mission objective ring (amber)

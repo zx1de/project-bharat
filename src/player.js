@@ -351,8 +351,8 @@ export class Player {
     let nx = this.x + this.vx * dt;
     let nz = this.z + this.vz * dt;
     [nx, nz] = resolveCircle(nx, nz, this.radius, world, this.y);
-    nx = Math.max(-19.2, Math.min(19.2, nx));
-    nz = Math.max(-19.2, Math.min(19.2, nz));
+    nx = Math.max(-33.2, Math.min(33.2, nx));
+    nz = Math.max(-21.4, Math.min(21.4, nz));
     this.x = nx; this.z = nz;
 
     // --- vertical: ground follow + jump ---

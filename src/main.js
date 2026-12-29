@@ -56,7 +56,7 @@ if (SHADOWS) {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a9b4b5');
-scene.fog = new THREE.Fog('#a9b4b5', 24, 64);
+scene.fog = new THREE.Fog('#a9b4b5', 28, 72);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 120);
 
@@ -67,13 +67,13 @@ const sun = new THREE.DirectionalLight('#fff1d6', 2.5);
 sun.position.set(18, 30, 10);
 if (SHADOWS) {
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -26;
-  sun.shadow.camera.right = 26;
-  sun.shadow.camera.top = 26;
-  sun.shadow.camera.bottom = -26;
+  sun.shadow.mapSize.set(1536, 1536);
+  sun.shadow.camera.left = -38;
+  sun.shadow.camera.right = 38;
+  sun.shadow.camera.top = 27;
+  sun.shadow.camera.bottom = -27;
   sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 90;
+  sun.shadow.camera.far = 100;
   sun.shadow.bias = -0.0007;
 }
 scene.add(sun);

@@ -161,7 +161,7 @@ function turnToward(o, target, dt, rate) {
 
 // Free space for a small walker circle against the world's solid boxes?
 function clearAt(x, z, r, world, gy) {
-  if (Math.abs(x) > 19.2 || Math.abs(z) > 19.2) return false;
+  if (Math.abs(x) > 33.2 || Math.abs(z) > 21.4) return false;
   const cols = world.colliders;
   for (let i = 0; i < cols.length; i++) {
     const c = cols[i];
@@ -199,7 +199,7 @@ export class Police {
         : [buildOfficer(scene, OFF_B), buildOfficer(scene, OFF_A)];
       this.crews.push({
         built, jeep, officers,
-        active: false, deployed: false, stuckT: 0, sx: 17.0,
+        active: false, deployed: false, stuckT: 0, sx: 29.0,
       });
     }
   }
@@ -263,13 +263,13 @@ export class Police {
   }
 
   _spawnUnits(player) {
-    const sx = player.x < 0 ? 17.0 : -17.0;
+    const sx = player.x < 0 ? 29.0 : -29.0;
     this._spawnCrew(0, sx);
   }
 
   // backup jeep comes from the opposite end of the main road
   _spawnBackup() {
-    const sx = this.crews[0].sx === 17.0 ? -17.0 : 17.0;
+    const sx = this.crews[0].sx === 29.0 ? -29.0 : 29.0;
     this._spawnCrew(1, sx);
   }
 
@@ -378,10 +378,10 @@ export class Police {
       const liveDist = Math.hypot(ax - j.x, az - j.z);
       let sx, sz;   // road stand-off point nearest the target
       if (Math.abs(tz) <= 3.6) { sx = tx; sz = tz; }
-      else { sx = Math.max(-16.5, Math.min(16.5, tx)); sz = tz > 0 ? 2.2 : -2.2; }
+      else { sx = Math.max(-30.5, Math.min(30.5, tx)); sz = tz > 0 ? 2.2 : -2.2; }
       if (crew === this.crews[1]) {
         // backup jeep takes the opposite side / an offset stand-off so both don't stack
-        sx = Math.max(-16.5, Math.min(16.5, sx + (crew.sx > 0 ? -3.0 : 3.0)));
+        sx = Math.max(-30.5, Math.min(30.5, sx + (crew.sx > 0 ? -3.0 : 3.0)));
         if (Math.abs(tz) > 3.6) sz = -sz;
       }
       const distS = Math.hypot(sx - j.x, sz - j.z);

@@ -270,7 +270,7 @@ export class Vehicle {
     const cands = [[-side, 0.05], [side, 0.05], [0, -end], [0, end]];
     for (const [lx, lz] of cands) {
       const p = this.toWorld(lx, lz);
-      if (Math.abs(p.x) > 19.0 || Math.abs(p.z) > 19.0) continue;
+      if (Math.abs(p.x) > 33.0 || Math.abs(p.z) > 21.2) continue;
       const [rx, rz] = resolveCircle(p.x, p.z, 0.36, world, 0);
       if (Math.hypot(rx - p.x, rz - p.z) > 0.02) continue; // something solid there
       let clear = true;
@@ -356,8 +356,8 @@ export class Vehicle {
       if (rx !== cx || rz !== cz) { nx += rx - cx; nz += rz - cz; hit = true; }
     }
 
-    const bx = Math.max(-18.9, Math.min(18.9, nx));
-    const bz = Math.max(-18.9, Math.min(18.9, nz));
+    const bx = Math.max(-33.0, Math.min(33.0, nx));
+    const bz = Math.max(-21.2, Math.min(21.2, nz));
     if (bx !== nx || bz !== nz) { nx = bx; nz = bz; hit = true; }
 
     if (hit) {

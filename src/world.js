@@ -158,7 +158,7 @@ export function signTexture(hi, en, bg, fg) {
 // Building facade: base wall + window grid + optional ground-floor shutters,
 // with plaster stains, rain grime, AC units and street-level dirt.
 function facadeTexture(base, accent, cols, floors, shutter) {
-  return canvasTex(512, 512, (g, w, h) => {
+  return canvasTex(384, 384, (g, w, h) => {
     const rnd = makeRand(base.length * 977 + cols * 131 + floors * 37 + (shutter ? 7 : 3));
     g.fillStyle = base; g.fillRect(0, 0, w, h);
 
@@ -478,20 +478,23 @@ export function buildWorld(scene) {
   };
 
   // ---------- ground + roads (procedural gritty surfaces) ----------
-  const groundMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#756c5e', 14, 14, 3) });
+  const groundMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#756c5e', 20, 16, 3) });
   wetMats.push(groundMat);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), groundMat);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(116, 96), groundMat);
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
 
-  const roadMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#34363b', 10, 2, 5) });
+  const roadMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#34363b', 17, 2, 5) });
   wetMats.push(roadMat);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(40, 8), roadMat);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(68, 8), roadMat);
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.006, 0); road.receiveShadow = true; scene.add(road);
 
   const laneMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#3b3d41', 1.2, 4.2, 9) });
   wetMats.push(laneMat);
   const lane = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 16), laneMat);
   lane.rotation.x = -Math.PI / 2; lane.position.set(3.25, 0.008, 12); lane.receiveShadow = true; scene.add(lane);
+  // second south lane (Meera Gali) branching off the west end of the main road
+  const lane2 = new THREE.Mesh(new THREE.PlaneGeometry(4, 9.6), laneMat);
+  lane2.rotation.x = -Math.PI / 2; lane2.position.set(-25, 0.008, 11.2); lane2.receiveShadow = true; scene.add(lane2);
 
   const footpath = (x0, x1, z0, z1, seed) => {
     const mat = new THREE.MeshLambertMaterial({
@@ -501,9 +504,10 @@ export function buildWorld(scene) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, G, z1 - z0), mat);
     m.position.set((x0 + x1) / 2, G / 2, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m);
   };
-  footpath(-20, 1, 4, 6.5, 21);
-  footpath(5.5, 20, 4, 6.5, 22);
-  footpath(-20, 20, -6.5, -4, 23);
+  footpath(-34, -27, 4, 6.5, 24);
+  footpath(-23, 1, 4, 6.5, 21);
+  footpath(5.5, 34, 4, 6.5, 22);
+  footpath(-34, 34, -6.5, -4, 23);
 
   // raised loading bay off the north-east footpath (the delivery truck parks here)
   const bayMat = new THREE.MeshLambertMaterial({ map: surfaceTexture('#8a8479', 2.4, 0.55, 57) });
@@ -517,9 +521,10 @@ export function buildWorld(scene) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.19, 0.18), curbMat);
     m.position.set((x0 + x1) / 2, 0.095, z); scene.add(m);
   };
-  curb(-20, 1, 4.12);
-  curb(5.5, 20, 4.12);
-  curb(-20, 20, -4.12);
+  curb(-34, -27, 4.12);
+  curb(-23, 1, 4.12);
+  curb(5.5, 34, 4.12);
+  curb(-34, 34, -4.12);
 
   // ---------- road markings (worn paint) ----------
   const mark = new THREE.MeshLambertMaterial({
@@ -530,8 +535,9 @@ export function buildWorld(scene) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mark);
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, z); scene.add(m);
   };
-  for (let x = -18; x <= 18; x += 4) stripe(x, 0, 1.8, 0.14);          // main road dashes
+  for (let x = -32; x <= 32; x += 4) stripe(x, 0, 1.8, 0.14);          // main road dashes
   for (let z = 8.4; z <= 15.4; z += 2.2) stripe(3.25, z, 0.12, 1.1);   // lane dashes
+  for (let z = 7.2; z <= 15.4; z += 2.2) stripe(-25, z, 0.12, 1.1);    // Meera Gali dashes
   for (let i = 0; i < 5; i++) stripe(6.6 + i * 0.62, 0, 0.34, 7.2);    // zebra crossing
 
   // manhole covers
@@ -543,6 +549,8 @@ export function buildWorld(scene) {
   };
   manhole(-6.5, 0.9);
   manhole(11.2, -1.2);
+  manhole(-22.4, -1.8);
+  manhole(24.6, 1.4);
 
   // damp patches / puddles on the tarmac
   puddle(-8.6, 2.6, 1.7, 1.05, 0.42, 0.3, 0.03);
@@ -550,6 +558,9 @@ export function buildWorld(scene) {
   puddle(14.4, 2.1, 1.8, 1.0, 0.4, 2.1, 0.03);
   puddle(4.65, 9.2, 0.7, 1.2, 0.34, 0.4, 0.03);
   puddle(-12.8, 9.0, 1.05, 0.75, 0.36, 0.7, G + 0.02); // oil stain inside the garage
+  puddle(-24.6, 10.2, 0.75, 1.05, 0.34, 0.5, 0.03);
+  puddle(26.4, -1.4, 1.6, 0.95, 0.38, 0.9, 0.03);
+  puddle(-28.5, 1.8, 1.5, 0.9, 0.36, 2.4, 0.03);
 
   // ---------- south side buildings (front face z = 6.5, facing -Z) ----------
   building(scene, colliders, { x0: -9, x1: 1.0, z0: 6.5, z1: 14, h: 6.6, base: '#c2b69c', shutter: true });
@@ -581,6 +592,47 @@ export function buildWorld(scene) {
 
   addPoster(scene, 1, -10.3, 1.55, -6.46, 0.5, 0.66, 0);
   addPoster(scene, 0, 4.9, 1.5, -6.46, 0.52, 0.68, 0);
+
+  // ---------- extended west & east blocks (bigger city) ----------
+  // south-west: two shops flanking the new Meera Gali lane, a dead-end shop and back row
+  building(scene, colliders, { x0: -34, x1: -27, z0: 6.5, z1: 15, h: 8.4, base: '#b8a284', shutter: true });
+  building(scene, colliders, { x0: -23, x1: -20, z0: 6.5, z1: 14, h: 6.8, base: '#a9927e', shutter: true });
+  building(scene, colliders, { x0: -27, x1: -23, z0: 16.2, z1: 22, h: 7.6, base: '#9b8e7c', shutter: true });
+  building(scene, colliders, { x0: -34, x1: -27, z0: 15.2, z1: 22, h: 9.4, base: '#9da39f' });
+  building(scene, colliders, { x0: -23, x1: -20, z0: 14.2, z1: 22, h: 6.0, base: '#b0a08a' });
+  addSign(scene, 'सोहन किराना स्टोर', 'SOHAN KIRANA STORE', '#2e6a49', '#fff3dd', -30.6, 3.6, 6.44, 4.8, 1.15, Math.PI);
+  addSign(scene, 'नयापुर पुस्तक भंडार', 'NAYAPUR BOOK DEPOT', '#4b3a66', '#f2e8cf', -25, 3.0, 16.14, 3.6, 0.85, Math.PI);
+  addSign(scene, 'मीरा गली', 'MEERA GALI', '#274b7a', '#ffffff', -23.06, 2.9, 9.6, 1.5, 0.5, -Math.PI / 2);
+
+  // north-west blocks
+  building(scene, colliders, { x0: -34, x1: -27.3, z0: -16, z1: -6.5, h: 9.6, base: '#9aa5a8', shutter: true });
+  building(scene, colliders, { x0: -27.3, x1: -20, z0: -16, z1: -6.5, h: 7.2, base: '#b39680', shutter: true });
+  addSign(scene, 'गुप्ता ज्वेलर्स', 'GUPTA JEWELLERS', '#7a5a1c', '#fff3dd', -30.4, 3.7, -6.44, 4.4, 1.05, 0);
+  addSign(scene, 'नयापुर राशन डिपो', 'NAYAPUR RATION DEPOT', '#5a3d2b', '#fff3dd', -23.6, 3.5, -6.44, 4.2, 1.0, 0);
+
+  // south-east blocks
+  building(scene, colliders, { x0: 20.3, x1: 27, z0: 6.5, z1: 14, h: 6.2, base: '#b7a58b', shutter: true });
+  building(scene, colliders, { x0: 27.4, x1: 34, z0: 6.5, z1: 15.5, h: 10.4, base: '#93a4a0' });
+  building(scene, colliders, { x0: 20.3, x1: 26.8, z0: 14.2, z1: 22, h: 8.2, base: '#a79082' });
+  building(scene, colliders, { x0: 27.4, x1: 34, z0: 15.7, z1: 22, h: 8.8, base: '#8e989b' });
+  addSign(scene, 'नयापुर टायर्स', 'NAYAPUR TYRES', '#3b3b3f', '#ffe9a8', 23.6, 3.4, 6.44, 4.4, 1.05, Math.PI);
+
+  // north-east blocks
+  building(scene, colliders, { x0: 20.2, x1: 27, z0: -16, z1: -6.5, h: 8.6, base: '#a5937f', shutter: true });
+  building(scene, colliders, { x0: 27.4, x1: 34, z0: -16, z1: -6.5, h: 11.2, base: '#8d999f', shutter: true });
+  addSign(scene, 'नयापुर ट्रैवल्स', 'NAYAPUR TRAVELS', '#1f5b6b', '#fff3dd', 23.6, 3.7, -6.44, 4.4, 1.05, 0);
+  addSign(scene, 'रॉयल फर्नीचर', 'ROYAL FURNITURE', '#6b3a20', '#ffe9c9', 30.7, 3.8, -6.44, 4.4, 1.05, 0);
+
+  // north back row (taller roofs visible over the front shops, adds skyline depth)
+  building(scene, colliders, { x0: -32, x1: -24, z0: -22, z1: -16.3, h: 11.2, base: '#8e979b' });
+  building(scene, colliders, { x0: -23.4, x1: -13, z0: -22, z1: -16.3, h: 13.4, base: '#9a8f80' });
+  building(scene, colliders, { x0: -12.4, x1: -3, z0: -22, z1: -16.3, h: 9.6, base: '#93a0a6' });
+  building(scene, colliders, { x0: -2.4, x1: 8, z0: -22, z1: -16.3, h: 12.6, base: '#9f9281' });
+  building(scene, colliders, { x0: 8.6, x1: 19, z0: -22, z1: -16.3, h: 10.4, base: '#8f9aa0' });
+  building(scene, colliders, { x0: 19.6, x1: 30, z0: -22, z1: -16.3, h: 14.2, base: '#988d7d' });
+  addPoster(scene, 0, 21.5, 1.55, 6.46, 0.52, 0.68, Math.PI);
+  addPoster(scene, 1, -30.2, 1.5, -6.46, 0.5, 0.66, 0);
+  addPoster(scene, 2, 29.2, 1.55, 6.46, 0.46, 0.6, Math.PI);
 
   // rooftop clutter: water tanks and stair heads for a lived-in skyline
   const tankMat = lam('#3c3f43');
@@ -639,7 +691,7 @@ export function buildWorld(scene) {
 
   const lamps = [];
   const poleTop = (x, z, gy) => pole(scene, colliders, x, z, gy, lamps);
-  const northX = [-15, -7, 1, 9, 17];
+  const northX = [-31, -23, -15, -7, 1, 9, 17, 25, 33];
   let prev = null;
   for (const x of northX) {
     const top = poleTop(x, -4.45, G);
@@ -652,8 +704,12 @@ export function buildWorld(scene) {
   }
   const southA = poleTop(-5, 4.45, G);
   const southB = poleTop(12.5, 4.45, G);
+  const southC = poleTop(-29.5, 4.45, G);
+  const southD = poleTop(22.5, 4.45, G);
   wire(scene, { x: 9, y: 6.8, z: -4.45 }, { x: southB.x, y: southB.y, z: southB.z }, 0.8);
-  wire(scene, { x: -7, y: 6.8, z: -4.45 + 0.7 }, { x: southA.x, y: southA.y, z: southA.z }, 0.7);
+  wire(scene, { x: -9, y: 6.8, z: -4.45 }, { x: southA.x, y: southA.y, z: southA.z }, 0.7);
+  wire(scene, { x: -31, y: 6.8, z: -4.45 }, { x: southC.x, y: southC.y, z: southC.z }, 0.7);
+  wire(scene, { x: 25, y: 6.8, z: -4.45 }, { x: southD.x, y: southD.y, z: southD.z }, 0.7);
   wire(scene, { x: 1, y: 6.8, z: -4.45 }, { x: 3.2, y: 5.62, z: 15.95 }, 0.5);
 
   // ---------- chai stall + goal ----------
@@ -670,24 +726,24 @@ export function buildWorld(scene) {
   // ---------- distant skyline backdrop (purely visual, outside the play area) ----------
   const farCols = [];
   const farB = (x0, x1, z0, z1, h, base) => building(scene, farCols, { x0, x1, z0, z1, h, base, accent: '#5c5850' });
-  farB(-31, -21, -30, -21, 13, '#8e989e');
-  farB(-20, -11, -33, -23, 16, '#978c7d');
-  farB(-10, 1, -31, -22, 10, '#a29485');
-  farB(2, 13, -34, -23, 15, '#8d9590');
-  farB(14, 24, -31, -21, 12, '#9f9077');
-  farB(25, 34, -30, -20, 14, '#929aa0');
-  farB(-32, -22, 21, 30, 12, '#9b9386');
-  farB(-19, -8, 22, 32, 10, '#8e979b');
-  farB(-7, 4, 23, 32, 14, '#a08f80');
-  farB(5, 16, 22, 31, 11, '#959c99');
-  farB(17, 27, 21, 31, 13, '#998c7b');
-  farB(28, 35, 20, 30, 16, '#8b939a');
-  farB(-38, -28, -19, -7, 15, '#93979a');
-  farB(-38, -28, -4, 8, 11, '#9c9182');
-  farB(-38, -29, 10, 19, 13, '#8e9693');
-  farB(27, 36, -18, -6, 14, '#96999c');
-  farB(28, 36, -3, 9, 10, '#9e9284');
-  farB(27, 36, 11, 19, 12, '#8f9896');
+  farB(-36, -24, -38, -27, 15, '#8e989e');
+  farB(-23, -12, -40, -28, 18, '#978c7d');
+  farB(-11, 2, -38, -27, 12, '#a29485');
+  farB(3, 15, -41, -28, 16, '#8d9590');
+  farB(16, 27, -38, -27, 13, '#9f9077');
+  farB(28, 38, -37, -26, 17, '#929aa0');
+  farB(-36, -25, 28, 38, 14, '#9b9386');
+  farB(-24, -12, 29, 40, 11, '#8e979b');
+  farB(-11, 1, 29, 39, 16, '#a08f80');
+  farB(2, 14, 28, 39, 12, '#959c99');
+  farB(15, 26, 28, 38, 15, '#998c7b');
+  farB(27, 37, 27, 38, 13, '#8b939a');
+  farB(-52, -42, -20, -8, 16, '#93979a');
+  farB(-52, -42, -6, 6, 12, '#9c9182');
+  farB(-52, -43, 8, 20, 14, '#8e9693');
+  farB(42, 52, -20, -8, 13, '#96999c');
+  farB(42, 52, -6, 6, 17, '#9e9284');
+  farB(42, 52, 8, 20, 12, '#8f9896');
 
   // ---------- trees (peepal shade along the footpaths) ----------
   const tree = (x, z, gy, s) => {
@@ -724,6 +780,10 @@ export function buildWorld(scene) {
   tree(-11.6, -4.62, G, 1.0);
   tree(14.6, -4.66, G, 0.92);
   tree(-17.4, 4.6, G, 0.95);
+  tree(-26.8, -4.62, G, 0.95);
+  tree(29, -4.66, G, 0.9);
+  tree(27.8, 4.6, G, 0.95);
+  tree(-31.4, 4.6, G, 0.9);
 
   // ---------- street clutter: crates, bins, pots, bench, handcart, hoarding ----------
   const crate = (x, y, z, w, rot) => {
@@ -747,6 +807,8 @@ export function buildWorld(scene) {
   bin(-13.3, 6.12, G);
   bin(18.7, -6.1, G);
   bin(6.4, -4.25, G);
+  bin(-25.9, 6.15, G);
+  bin(21.6, -6.18, G);
 
   const pot = (x, z, gy) => {
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.32, 8), lam('#7a4a33'));
@@ -756,6 +818,7 @@ export function buildWorld(scene) {
   };
   pot(-6.9, 6.2, G); pot(-1.15, 6.2, G); pot(6.6, 6.2, G); pot(11.4, 6.2, G);
   pot(-2.6, -6.16, G); pot(7.6, -6.16, G);
+  pot(-29.0, 6.2, G); pot(22.4, 6.2, G); pot(-28.4, -6.16, G); pot(28.8, -6.16, G);
 
   // bench on the north footpath facing the road
   const benchG = new THREE.Group();
@@ -820,8 +883,8 @@ export function buildWorld(scene) {
 
   // ---------- queries ----------
   const groundHeight = (x, z) => {
-    if (x > -20 && x < 20) {
-      if (z >= 4 && z <= 6.5 && !(x > 1 && x < 5.5)) return G;  // south footpath (gap at lane mouth)
+    if (x > -34 && x < 34) {
+      if (z >= 4 && z <= 6.5 && !(x > 1 && x < 5.5) && !(x > -27 && x < -23)) return G; // south footpath (gaps at lane mouths)
       if (z >= -6.5 && z <= -4) return G;                       // north footpath
       if (x > 14.8 && x < 19.5 && z > -4.0 && z < -3.0) return G; // east loading bay
     }

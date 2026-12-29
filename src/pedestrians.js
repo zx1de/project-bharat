@@ -117,23 +117,23 @@ export function buildPerson(look) {
 // zebra crossing x 6.43..9.25 across the main road.
 const PEOPLE = [
   { skin: '#9a6a4a', shirt: '#e2d6b8', lower: '#d8d2c4', hair: '#1b1511', lowerType: 'pants', longKurta: true, moustache: true, scale: 1.0,
-    route: [[-8, 5.45], [-13.5, 5.45], [-17.2, 5.45]], idx: 1, dir: 1, side: -1 },
+    route: [[-8, 5.45], [-13.5, 5.45], [-17.2, 5.45], [-22.4, 5.45]], idx: 1, dir: 1, side: -1 },
   { skin: '#a97752', shirt: '#2f7a6d', lower: '#4a4a52', hair: '#1f1a15', lowerType: 'pants', scale: 0.98,
-    route: [[18.2, 5.45], [13.8, 5.45], [9.5, 5.45], [5.9, 5.45]], idx: 1, dir: 1, side: 1 },
+    route: [[31, 5.45], [24, 5.45], [18.2, 5.45], [13.8, 5.45], [9.5, 5.45], [5.9, 5.45]], idx: 1, dir: 1, side: 1 },
   { skin: '#8a5c40', shirt: '#c96a3a', lower: '#3d3e46', hair: '#191410', lowerType: 'pants', moustache: true, scale: 1.01,
-    route: [[0.7, -5.5], [5.5, -5.5], [11, -5.5], [15.5, -5.5], [18.3, -5.5]], idx: 2, dir: 1, side: -1 },
+    route: [[-8.5, -5.5], [0.7, -5.5], [5.5, -5.5], [11, -5.5], [15.5, -5.5], [18.3, -5.5], [24.5, -5.5], [31, -5.5]], idx: 1, dir: 1, side: -1 },
   { skin: '#b07c58', shirt: '#4b5c8a', lower: '#8a7a5a', hair: '#2a2622', lowerType: 'pants', scale: 1.0,
     // crosses the main road at the zebra, then walks the south-east footpath
-    route: [[7.2, -5.6], [7.2, -4.2], [7.2, 0], [7.2, 3.6], [7.2, 5.45], [10.5, 5.45], [14.2, 5.45]], idx: 1, dir: 1, side: 1 },
+    route: [[7.2, -5.6], [7.2, -4.2], [7.2, 0], [7.2, 3.6], [7.2, 5.45], [10.5, 5.45], [14.2, 5.45], [19.5, 5.45], [25, 5.45], [31, 5.45]], idx: 1, dir: 1, side: 1 },
   { skin: '#9d6d4d', shirt: '#7a2b55', lower: '#a83a72', hair: '#1a1310', lowerType: 'long', bun: true, dupatta: '#d9a53a', scale: 0.95,
     route: [[8.5, 5.4], [8.5, 0], [8.5, -5.4], [4.8, -5.4]], idx: 1, dir: 1, side: -1 },
   { skin: '#a06e4c', shirt: '#d9a53a', lower: '#b9822a', hair: '#231b16', lowerType: 'long', bun: true, scale: 0.95,
-    route: [[-11.6, -5.5], [-14.5, -5.5], [-17.9, -5.5]], idx: 1, dir: 1, side: 1 },
+    route: [[-11.6, -5.5], [-14.5, -5.5], [-17.9, -5.5], [-24, -5.5], [-31, -5.5]], idx: 1, dir: 1, side: 1 },
 ];
 
 // Is a walker circle (PR) at (x, z) blocked by world boxes, the car, or another walker?
 function blockedAt(x, z, gy, world, car, peds, self) {
-  if (Math.abs(x) > 19.2 || Math.abs(z) > 19.2) return true;
+  if (Math.abs(x) > 33.2 || Math.abs(z) > 21.4) return true;
 
   const cols = world.colliders;
   for (let i = 0; i < cols.length; i++) {
@@ -310,8 +310,8 @@ export class Pedestrians {
     if (moving) { p.dirX = mx; p.dirZ = mz; }
     p.speed += ((moving ? moveSpeed : 0) - p.speed) * Math.min(1, (startled ? 11 : 8) * dt);
     if (p.speed > 0.02) {
-      p.x = Math.max(-19.2, Math.min(19.2, p.x + p.dirX * p.speed * dt));
-      p.z = Math.max(-19.2, Math.min(19.2, p.z + p.dirZ * p.speed * dt));
+      p.x = Math.max(-33.2, Math.min(33.2, p.x + p.dirX * p.speed * dt));
+      p.z = Math.max(-21.4, Math.min(21.4, p.z + p.dirZ * p.speed * dt));
     }
 
     // --- facing: look at Arjun when reacting or blocked, else walk direction ---

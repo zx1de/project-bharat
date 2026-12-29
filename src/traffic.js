@@ -131,10 +131,10 @@ function buildLoop() {
   };
   const r = (LANE_W - LANE_E) / 2;
   const cz = (LANE_W + LANE_E) / 2;
-  line(-17.6, LANE_E, 17.6, LANE_E);
-  arc(17.6, cz, r, -Math.PI / 2, Math.PI / 2);
-  line(17.6, LANE_W, -17.6, LANE_W);
-  arc(-17.6, cz, r, Math.PI / 2, Math.PI * 1.5);
+  line(-30.4, LANE_E, 30.4, LANE_E);
+  arc(30.4, cz, r, -Math.PI / 2, Math.PI / 2);
+  line(30.4, LANE_W, -30.4, LANE_W);
+  arc(-30.4, cz, r, Math.PI / 2, Math.PI * 1.5);
 
   // resample the closed polyline at a constant STEP
   const nRaw = raw.length;
