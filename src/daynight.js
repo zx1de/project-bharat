@@ -32,6 +32,7 @@ export class DayNight {
     this.night = 0;
     this.rain = 0;
     this.flash = 0;
+    this.fwFlash = 0;
     this.fogAmt = 0;
     this._lastClock = '';
     this.vehiclePools = [];
@@ -88,6 +89,11 @@ export class DayNight {
     this.flash = Math.max(0, Math.min(1, v));
   }
 
+  // fireworks burst glow (0..1), set by the festival fireworks ambience
+  setFireworkFlash(v) {
+    this.fwFlash = Math.max(0, Math.min(1, v));
+  }
+
   // morning fog spell intensity (0..1), set by the weather system
   setFog(v) {
     this.fogAmt = Math.max(0, Math.min(1, v));
@@ -128,6 +134,12 @@ export class DayNight {
       this._sky.lerp(this._flashColor, fl * 0.8);
       this._hSky.lerp(this._flashColor, fl * 0.6);
     }
+    // firework bursts: short, softer brightening of the sky and haze
+    const fw = this.fwFlash;
+    if (fw > 0.001) {
+      this._sky.lerp(this._flashColor, fw * 0.42);
+      this._hSky.lerp(this._flashColor, fw * 0.28);
+    }
     // morning fog: pale grey haze, soft light
     const fg = this.fogAmt;
     if (fg > 0.001) {
@@ -148,9 +160,9 @@ export class DayNight {
     this.scene.fog.far = fFar;
     this.hemi.color.copy(this._hSky);
     this.hemi.groundColor.copy(this._hGround);
-    this.hemi.intensity = (a.hemiI + (b.hemiI - a.hemiI) * t) * (1 - 0.28 * r) * (1 - 0.2 * fg) * (1 + 1.5 * fl);
+    this.hemi.intensity = (a.hemiI + (b.hemiI - a.hemiI) * t) * (1 - 0.28 * r) * (1 - 0.2 * fg) * (1 + 1.5 * fl + 0.7 * fw);
     this.sun.color.copy(this._sunCol);
-    this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * t) * (1 - 0.55 * r) * (1 - 0.65 * fg) * (1 + 0.5 * fl);
+    this.sun.intensity = (a.sunI + (b.sunI - a.sunI) * t) * (1 - 0.55 * r) * (1 - 0.65 * fg) * (1 + 0.5 * fl + 0.25 * fw);
     this.sun.position.set(18, 8 + 24 * (1 - this.night), 10);
 
     // wet road surfaces and fuller puddles

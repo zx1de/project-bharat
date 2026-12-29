@@ -27,6 +27,7 @@ import { Horn } from './horn.js';
 import { CashBundles } from './cash.js';
 import { ChaiStall } from './chai.js';
 import { Kites } from './kites.js';
+import { Fireworks } from './fireworks.js';
 import { writeSlot, readSlot } from './save.js';
 import { enableShadows } from './fx.js';
 
@@ -125,6 +126,7 @@ const dayNight = new DayNight(
   $('clock')
 );
 const weather = new Weather(scene, camera, dayNight);
+const fireworks = new Fireworks(scene, dayNight);
 const pauseMenu = new PauseMenu({
   status: () => `₹${mission.money} · ${$('clock').textContent} · ${mission.statusLine()}`,
   slotText: () => {
@@ -539,6 +541,7 @@ $('btnPlay').addEventListener('click', () => {
   radio.unlock();
   weather.unlockAudio();
   horn.unlock();
+  fireworks.unlockAudio();
   clock.getDelta();
 });
 
@@ -618,6 +621,7 @@ function frame() {
     if (input.resetPressed) doReset();
 
     weather.update(dt);
+    fireworks.update(dt, dayNight.hours);
     dayNight.update(dt);
     kites.update(dt, dayNight.hours);
 
