@@ -1,18 +1,25 @@
 // Settings screen opened from the pause menu. Values persist in localStorage
 // and are applied immediately (radio volume, rain density, FPS chip visibility).
 const KEY = 'project-bharat-settings-v1';
-const DEFAULTS = { master: 100, radio: 100, reduceRain: false, showFps: true };
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+const DEFAULTS = {
+  master: 100, radio: 100, reduceRain: false, showFps: true,
+  sens: 100, quality: coarse ? 'low' : 'high',
+};
 
 function loadSettings() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return { ...DEFAULTS };
     const s = JSON.parse(raw);
+    const q = (s.quality === 'low' || s.quality === 'medium' || s.quality === 'high') ? s.quality : DEFAULTS.quality;
     return {
       master: clampPct(s.master, DEFAULTS.master),
       radio: clampPct(s.radio, DEFAULTS.radio),
       reduceRain: s.reduceRain === true,
       showFps: s.showFps !== false,
+      sens: clampSens(s.sens),
+      quality: q,
     };
   } catch (_) {
     return { ...DEFAULTS };
@@ -25,11 +32,18 @@ function clampPct(v, fallback) {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
+function clampSens(v) {
+  const n = Number(v);
+  if (!isFinite(n)) return 100;
+  return Math.max(25, Math.min(250, Math.round(n)));
+}
+
 export class SettingsScreen {
-  constructor(radio, weather, fpsEl) {
+  constructor(radio, weather, fpsEl, onQuality) {
     this.radio = radio;
     this.weather = weather;
     this.fpsEl = fpsEl;
+    this.onQuality = onQuality;
     this.vals = loadSettings();
 
     this.el = document.getElementById('settingsScreen');
@@ -37,6 +51,9 @@ export class SettingsScreen {
     this.sRadio = document.getElementById('setRadio');
     this.vMaster = document.getElementById('setMasterVal');
     this.vRadio = document.getElementById('setRadioVal');
+    this.sSens = document.getElementById('setSens');
+    this.vSens = document.getElementById('setSensVal');
+    this.qWrap = document.getElementById('setQuality');
     this.tRain = document.getElementById('setRain');
     this.tFps = document.getElementById('setFps');
 
@@ -67,6 +84,25 @@ export class SettingsScreen {
       this._apply();
       this._render();
     });
+    if (this.sSens) {
+      this.sSens.addEventListener('input', () => {
+        this.vals.sens = clampSens(this.sSens.value);
+        this._save();
+        this._render();
+      });
+    }
+    if (this.qWrap) {
+      for (const btn of this.qWrap.querySelectorAll('button')) {
+        btn.addEventListener('click', () => {
+          const q = btn.getAttribute('data-q');
+          if (q !== 'low' && q !== 'medium' && q !== 'high') return;
+          this.vals.quality = q;
+          this._save();
+          this._apply();
+          this._render();
+        });
+      }
+    }
 
     this._apply();
     this._render();
@@ -93,6 +129,7 @@ export class SettingsScreen {
     if (this.radio && this.radio.setVolumes) this.radio.setVolumes(this.vals.master, this.vals.radio);
     if (this.weather && this.weather.setReduceRain) this.weather.setReduceRain(this.vals.reduceRain);
     if (this.fpsEl) this.fpsEl.hidden = !this.vals.showFps;
+    if (this.onQuality) this.onQuality(this.vals.quality);
   }
 
   _render() {
@@ -100,6 +137,15 @@ export class SettingsScreen {
     this.sRadio.value = String(this.vals.radio);
     this.vMaster.textContent = `${this.vals.master}%`;
     this.vRadio.textContent = `${this.vals.radio}%`;
+    if (this.sSens) {
+      this.sSens.value = String(this.vals.sens);
+      this.vSens.textContent = `${this.vals.sens}%`;
+    }
+    if (this.qWrap) {
+      for (const btn of this.qWrap.querySelectorAll('button')) {
+        btn.classList.toggle('on', btn.getAttribute('data-q') === this.vals.quality);
+      }
+    }
     const setPill = (el, on) => {
       el.classList.toggle('on', on);
       el.setAttribute('aria-checked', on ? 'true' : 'false');

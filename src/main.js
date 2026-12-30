@@ -2,13 +2,13 @@ import * as THREE from '../vendor/three.module.min.js';
 import { buildWorld } from './world.js';
 import { Player } from './player.js';
 import { Input } from './controls.js';
-import { Vehicle, buildAuto } from './vehicle.js';
+import { Vehicle, buildAuto, buildSedan } from './vehicle.js';
 import { Pedestrians } from './pedestrians.js';
 import { Traffic } from './traffic.js';
 import { Thugs } from './combat.js';
 import { Police } from './police.js';
 import { Mission } from './mission.js';
-import { MapScreen } from './map.js';
+import { MapScreen, drawMinimap } from './map.js';
 import { DayNight } from './daynight.js';
 import { firePistol } from './gun.js';
 import { Weather } from './weather.js';
@@ -30,7 +30,8 @@ import { ChaiStall } from './chai.js';
 import { Kites } from './kites.js';
 import { Fireworks } from './fireworks.js';
 import { writeSlot, readSlot } from './save.js';
-import { enableShadows } from './fx.js';
+import { enableShadows, glowTexture } from './fx.js';
+import { GunSfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -49,12 +50,9 @@ renderer.setSize(window.innerWidth, window.innerHeight, false);
 // filmic, slightly contrasty response for a gritty street look
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
-// real sun shadows on desktop; phones keep the cheap blob shadows only
 const SHADOWS = !coarse;
-if (SHADOWS) {
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-}
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = SHADOWS;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a9b4b5');
@@ -90,18 +88,35 @@ const hemi = new THREE.HemisphereLight('#e8f0ff', '#8a7f72', 2.3);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1d6', 2.5);
 sun.position.set(18, 30, 10);
-if (SHADOWS) {
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1536, 1536);
-  sun.shadow.camera.left = -38;
-  sun.shadow.camera.right = 38;
-  sun.shadow.camera.top = 27;
-  sun.shadow.camera.bottom = -27;
-  sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 100;
-  sun.shadow.bias = -0.0007;
-}
+sun.castShadow = SHADOWS;
+sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.camera.left = -38;
+sun.shadow.camera.right = 38;
+sun.shadow.camera.top = 27;
+sun.shadow.camera.bottom = -27;
+sun.shadow.camera.near = 2;
+sun.shadow.camera.far = 100;
+sun.shadow.bias = -0.0007;
 scene.add(sun);
+
+// Graphics quality presets (Low / Medium / High) from the Settings screen
+function applyQuality(q) {
+  const dpr = window.devicePixelRatio || 1;
+  const cap = q === 'low' ? 1 : q === 'medium' ? Math.min(dpr, 1.5) : Math.min(dpr, 2);
+  renderer.setPixelRatio(cap);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  const wantShadows = !coarse && q !== 'low';
+  if (renderer.shadowMap.enabled !== wantShadows) {
+    renderer.shadowMap.enabled = wantShadows;
+    sun.castShadow = wantShadows;
+    scene.traverse((o) => {
+      if (o.isMesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) if (m) m.needsUpdate = true;
+      }
+    });
+  }
+}
 
 // ---------- world + player ----------
 const world = buildWorld(scene);
@@ -113,7 +128,9 @@ const car = new Vehicle(scene, -12.5, 3.2, Math.PI / 2, world);
 // Two drivable auto-rickshaws: one parked on the north footpath, one near the lane mouth
 const autoA = new Vehicle(scene, -5, -5.2, Math.PI / 2, world, buildAuto());
 const autoB = new Vehicle(scene, 2.05, 6.9, 0, world, buildAuto());
-const vehicles = [car, autoA, autoB];
+// A four-door sedan parked on the west end of the main road
+const sedan = new Vehicle(scene, -28.5, 3.05, Math.PI / 2, world, buildSedan());
+const vehicles = [car, autoA, autoB, sedan];
 for (const v of vehicles) v.damageable = true;
 let driven = null;
 const peds = new Pedestrians(scene, world);
@@ -129,14 +146,12 @@ const barber = new BarberShop(scene, world, mission, player);
 const cashBundles = new CashBundles(scene, world, mission, showToast);
 const chaiStall = new ChaiStall(mission, player, showToast);
 const kites = new Kites(scene);
-if (SHADOWS) {
-  enableShadows(player.model);
-  for (const p of peds.list) enableShadows(p.model);
-  for (const t of thugs.list) enableShadows(t.model);
-  for (const c of traffic.list) enableShadows(c.model);
-  for (const c of police.crews) {
-    for (const o of c.officers) enableShadows(o.model);
-  }
+enableShadows(player.model);
+for (const p of peds.list) enableShadows(p.model);
+for (const t of thugs.list) enableShadows(t.model);
+for (const c of traffic.list) enableShadows(c.model);
+for (const c of police.crews) {
+  for (const o of c.officers) enableShadows(o.model);
 }
 const mapScreen = new MapScreen(
   () => (mode === 'car' ? { x: driven.x, z: driven.z, rot: driven.heading } : { x: player.x, z: player.z, rot: player.rotY }),
@@ -170,10 +185,10 @@ const pauseMenu = new PauseMenu({
   onMissionLog: () => missionLog.open(),
   onPhotoMode: () => photoMode.open(),
   onStatistics: () => statsScreen.open(),
-  onClose: () => { settings.close(); missionLog.close(); photoMode.close(); statsScreen.close(); },
+  onClose: () => { settings.close(); missionLog.close(); photoMode.close(); statsScreen.close(); input.requestLock(); },
 });
 const radio = new Radio($('radioChip'), $('radioFreq'), $('radioName'));
-const settings = new SettingsScreen(radio, weather, $('fps'));
+const settings = new SettingsScreen(radio, weather, $('fps'), (q) => applyQuality(q));
 const missionLog = new MissionLogScreen(mission);
 const statsScreen = new StatsScreen(mission);
 const photoMode = new PhotoModeScreen(
@@ -185,6 +200,7 @@ const photoMode = new PhotoModeScreen(
   () => { snapCamera(); }
 );
 const horn = new Horn();
+const gunSfx = new GunSfx();
 
 function blowHorn() {
   if (mode !== 'car' || !driven) return;
@@ -207,9 +223,28 @@ const input = new Input(canvas, {
   btnReload: $('btnReload'),
 });
 
+// Pointer lock: losing it (Esc) opens the pause menu
+input.onLockLost = () => {
+  if (!running) return;
+  if (!pauseMenu.isOpen() && !mapScreen.open && !photoMode.isOpen() && !settings.isOpen() &&
+      !missionLog.isOpen() && !statsScreen.isOpen()) {
+    input.pausePressed = false; // don't immediately toggle the pause closed
+    pauseMenu.open();
+  }
+};
+const btnPauseEl = $('btnPause');
+if (btnPauseEl) btnPauseEl.addEventListener('click', () => input.exitLock());
+canvas.addEventListener('click', () => {
+  if (!running || input.locked) return;
+  if (pauseMenu.isOpen() || mapScreen.open || photoMode.isOpen() || settings.isOpen() ||
+      missionLog.isOpen() || statsScreen.isOpen() || mission.inDialog()) return;
+  input.requestLock();
+});
+
 // ---------- third-person camera ----------
 let yaw = world.camYaw;
 let pitch = 0.3;
+let driveCam = 0;
 const camPos = new THREE.Vector3();
 const target = new THREE.Vector3();
 const goal = new THREE.Vector3();
@@ -240,11 +275,19 @@ function rayHit(ox, oy, oz, dx, dy, dz, maxT, cols) {
 
 function computeGoal() {
   const inCar = mode === 'car';
-  target.set(player.x, player.y + (inCar ? 1.15 : 1.45), player.z);
+  const aiming = !inCar && player.aiming;
+  const baseY = inCar ? 1.15 : aiming ? 1.36 : player.crouching ? 1.02 : 1.45;
+  target.set(player.x, player.y + baseY, player.z);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const dx = Math.sin(yaw) * cp, dy = sp, dz = Math.cos(yaw) * cp;
-  let dist = inCar ? 6.4 : 4.8;
-  const minDist = inCar ? 1.4 : 0.8;
+  if (aiming) {
+    // over-the-shoulder framing: look slightly to the right of Arjun
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    target.x += rx * 0.42;
+    target.z += rz * 0.42;
+  }
+  let dist = inCar ? (driveCam ? 4.9 : 6.6) : aiming ? 2.55 : 4.8;
+  const minDist = inCar ? 1.4 : aiming ? 1.1 : 0.8;
   const hit = rayHit(target.x, target.y, target.z, dx, dy, dz, dist, world.colliders);
   if (hit < dist) dist = Math.max(minDist, hit - 0.12);
   goal.set(target.x + dx * dist, target.y + dy * dist, target.z + dz * dist);
@@ -272,6 +315,11 @@ const starsEl = $('stars');
 const starEls = [$('star1'), $('star2'), $('star3')];
 const ammoBox = $('ammo');
 const ammoCount = $('ammoCount');
+const wepLabel = $('wepLabel');
+const reloadTag = $('reloadTag');
+const miniCanvas = $('minimap');
+const miniCtx = miniCanvas ? miniCanvas.getContext('2d') : null;
+let miniT = 0;
 const vehSpeed = $('vehSpeed');
 const vehDamage = $('vehDamage');
 const vehDamageFill = $('vehDamageFill');
@@ -280,9 +328,21 @@ let lastWanted = -1;
 let lastAmmo = -1;
 let lastReloading = null;
 let lastEmpty = null;
+let lastEquipped = null;
 let lastVehSpeed = '';
 let lastVehDmg = -1;
 let toastTimer = 0;
+
+// muzzle / bullet impact flashes (reused sprites, no per-shot allocation)
+const flashMatBase = { map: glowTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: false };
+const muzzleFlash = new THREE.Sprite(new THREE.SpriteMaterial({ ...flashMatBase, color: '#ffd27d', opacity: 0.95 }));
+muzzleFlash.visible = false; scene.add(muzzleFlash);
+const impactFlash = new THREE.Sprite(new THREE.SpriteMaterial({ ...flashMatBase, color: '#ffe6b0', opacity: 0.9 }));
+impactFlash.visible = false; scene.add(impactFlash);
+let muzzleT = 0, impactT = 0;
+const gunOut = { x: 0, y: 0, z: 0, hit: false, kind: 'none' };
+const _muzV = new THREE.Vector3();
+const _camDir = new THREE.Vector3();
 
 function showToast(msg) {
   toast.textContent = msg;
@@ -312,10 +372,26 @@ function updateHud(dt) {
   if (reloading !== lastReloading) {
     lastReloading = reloading;
     ammoBox.classList.toggle('reloading', reloading);
+    if (reloadTag) reloadTag.hidden = !reloading;
   }
   if (empty !== lastEmpty) {
     lastEmpty = empty;
     ammoBox.classList.toggle('empty', empty);
+  }
+  if (player.equipped !== lastEquipped) {
+    lastEquipped = player.equipped;
+    ammoBox.classList.toggle('holstered', !player.equipped);
+    if (wepLabel) wepLabel.textContent = player.equipped ? 'COMPACT PISTOL' : 'UNARMED';
+  }
+  if (miniCtx) {
+    miniT -= dt;
+    if (miniT <= 0) {
+      miniT = 0.1;
+      const p = mode === 'car' && driven
+        ? { x: driven.x, z: driven.z, rot: driven.heading }
+        : { x: player.x, z: player.z, rot: player.rotY };
+      drawMinimap(miniCanvas, p.x, p.z, p.rot, mission.mapTarget());
+    }
   }
   if (mode === 'car' && driven) {
     const spd = driven.stallT > 0 ? 'इंजन बंद' : `${Math.round(Math.abs(driven.v) * 3.6)} km/h`;
@@ -567,6 +643,8 @@ $('btnPlay').addEventListener('click', () => {
   weather.unlockAudio();
   horn.unlock();
   fireworks.unlockAudio();
+  gunSfx.unlock();
+  input.requestLock();
   clock.getDelta();
 });
 
@@ -615,9 +693,15 @@ function frame() {
       else if (settings.isOpen()) settings.close();
       else if (missionLog.isOpen()) missionLog.close();
       else if (statsScreen.isOpen()) statsScreen.close();
-      else pauseMenu.toggle();
+      else {
+        pauseMenu.toggle();
+        if (pauseMenu.isOpen()) input.exitLock();
+      }
     }
-    if (input.mapPressed && !pauseMenu.isOpen()) mapScreen.toggle();
+    if (input.mapPressed && !pauseMenu.isOpen()) {
+      mapScreen.toggle();
+      if (mapScreen.open) input.exitLock();
+    }
 
     // photo mode: world frozen, only the photo camera moves
     if (photoMode.isOpen()) {
@@ -632,6 +716,15 @@ function frame() {
       input.endFrame();
       renderer.render(scene, camera);
       return;
+    }
+
+    // weapon equip / holster (keys 1 and 3)
+    if ((input.equipPressed || input.holsterPressed) && mode === 'foot' && !mission.inDialog()) {
+      const want = input.equipPressed;
+      if (player.equipped !== want) {
+        player.setEquipped(want);
+        showToast(want ? 'Compact Pistol nikala' : 'Pistol holster me');
+      }
     }
 
     // statistics: time played + money earned by any source
@@ -658,12 +751,20 @@ function frame() {
     if (mode === 'foot') {
       if (mission.inDialog()) {
         player.aiming = false;
+        player.aimDir = null;
+        if (input.locked) input.exitLock();
         if (input.interactPressed) mission.advance();
       } else {
-        yaw -= input.lookDX * 0.0045;
-        pitch = Math.max(0.06, Math.min(1.15, pitch + input.lookDY * 0.0035));
+        const sens = settings.vals.sens / 100;
+        yaw -= input.lookDX * 0.0045 * sens;
+        pitch = Math.max(0.02, Math.min(1.15, pitch + input.lookDY * 0.0035 * sens));
 
         pedJumped = input.jumpPressed && player.grounded;
+
+        // crouch toggle (C)
+        if (input.crouchPressed && player.grounded && player.downT <= 0) {
+          player.crouching = !player.crouching;
+        }
 
         // dodge (in move direction, or a backstep) — not while aiming
         if (input.dodgePressed && !input.aimHeld && player.downT <= 0 && player.stunT <= 0) {
@@ -682,14 +783,49 @@ function frame() {
           }
         }
 
+        // aim direction follows the camera ray through the reticle
+        const wantAim = !mission.inDialog() && input.aimHeld && player.equipped &&
+          player.downT <= 0 && player.stunT <= 0 && player.dodgeT <= 0 && player.punchT <= 0;
+        if (wantAim) {
+          camera.getWorldDirection(_camDir);
+          if (Math.hypot(_camDir.x, _camDir.z) > 0.001) player.aimDir = { x: _camDir.x, z: _camDir.z };
+        } else {
+          player.aimDir = null;
+        }
+
         player.update(dt, input, yaw, world);
         for (const v of vehicles) v.blockPlayer(player);
 
         // pistol: reload / fire (aiming is read inside player.update)
         if (input.reloadPressed) player.startReload();
         if (input.firePressed) {
-          const res = firePistol(player, world, thugs, peds, police);
-          if (res === 'empty') showToast('गोलियाँ खत्म — T dabao (reload)');
+          gunOut.hit = false;
+          const res = firePistol(player, world, thugs, peds, police, gunOut);
+          if (res === 'shot') {
+            gunSfx.shot();
+            peds.startle(player.x, player.z, 15);
+            pitch = Math.max(0.02, Math.min(1.15, pitch - 0.012));
+            player.model.updateMatrixWorld(true);
+            player.gun.getWorldPosition(_muzV);
+            const fs = 0.45 + Math.random() * 0.3;
+            muzzleFlash.position.copy(_muzV);
+            muzzleFlash.scale.set(fs, fs, fs);
+            muzzleFlash.material.rotation = Math.random() * Math.PI * 2;
+            muzzleFlash.material.opacity = 0.95;
+            muzzleFlash.visible = true;
+            muzzleT = 0.055;
+            if (gunOut.hit) {
+              const is = 0.3 + Math.random() * 0.25;
+              impactFlash.position.set(gunOut.x, gunOut.y, gunOut.z);
+              impactFlash.scale.set(is, is, is);
+              impactFlash.material.opacity = 0.9;
+              impactFlash.visible = true;
+              impactT = 0.13;
+            }
+          } else if (res === 'empty') {
+            gunSfx.empty();
+            showToast('गोलियाँ खत्म — R dabao (reload)');
+          }
         }
 
         // punch impact: thugs, pedestrians, and the wanted level if someone saw it
@@ -733,6 +869,7 @@ function frame() {
       else exitCar();
     } else {
       pedInCar = true;
+      if (input.crouchPressed) driveCam = 1 - driveCam; // C switches driving camera
       driven.update(dt, { throttle: input.moveY, steer: input.moveX, handbrake: input.handbrake }, world);
       player.x = driven.x; player.z = driven.z; player.y = driven.y;
 
@@ -822,6 +959,9 @@ function frame() {
 
     peds.update(dt, player, { inCar: pedInCar, running: pedRunning, jumped: pedJumped, rain: weather.rain }, world, car);
     traffic.update(dt, player, pedInCar, car, peds);
+
+    if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) muzzleFlash.visible = false; }
+    if (impactT > 0) { impactT -= dt; if (impactT <= 0) impactFlash.visible = false; }
 
     input.endFrame();
 

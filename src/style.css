@@ -705,3 +705,80 @@ body.touch .desktop-only { display: none; }
 }
 #btnPlay:active { transform: scale(0.985); }
 .panel .note { margin-top: 10px; font-size: 11px; color: #a39a8d; line-height: 1.5; }
+
+
+
+/* ---------- appended: weapon HUD, minimap, controls hint, quality selector ---------- */
+body.locked #game { cursor: none; }
+
+#ammo {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(18, 16, 14, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cdbfae;
+  width: max-content;
+}
+#ammo #wepIcon { color: #e8e2d4; display: inline-flex; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+#ammo .ammo-txt { display: flex; flex-direction: column; gap: 2px; }
+#ammo .ammo-label { font-size: 9px; letter-spacing: 0.12em; color: #cdbfae; font-weight: 800; }
+#ammo .ammo-nums { display: flex; align-items: baseline; gap: 4px; }
+#ammo b { font-size: 17px; font-weight: 800; color: #f3ede2; line-height: 1; }
+#ammo .ammo-max { font-size: 11px; color: #a99f92; }
+#ammo #wepSlot {
+  font-size: 10px; font-weight: 800; color: #24160a; background: #f2a03d;
+  border-radius: 5px; padding: 1px 6px; align-self: flex-start;
+}
+#ammo #reloadTag { font-size: 9px; letter-spacing: 0.08em; color: #f2a03d; font-weight: 800; }
+#ammo.reloading { opacity: 0.85; }
+#ammo.holstered #wepIcon, #ammo.holstered .ammo-nums { opacity: 0.42; }
+#ammo.holstered #wepSlot { background: #6a6257; color: #f3ede2; }
+#ammo.empty b { color: #e0553a; }
+
+#minimap {
+  position: absolute;
+  left: calc(14px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 132px; height: 132px;
+  border-radius: 12px;
+  opacity: 0.92;
+}
+body.touch #minimap { display: none; }
+
+#hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  color: rgba(240, 233, 222, 0.78);
+  background: rgba(18, 16, 14, 0.55);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  max-width: 96vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+body.touch #hint { display: none; }
+body.in-car #hint { display: none; }
+
+.seg {
+  display: inline-flex;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.seg button {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d9d0c0;
+  border: none;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.seg button + button { border-left: 1px solid rgba(255, 255, 255, 0.2); }
+.seg button.on { background: #f2a03d; color: #24160a; }

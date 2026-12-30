@@ -26,8 +26,20 @@
       </div>
 
       <div id="ammo">
-        <span class="ammo-label">पिस्तौल · PISTOL</span>
-        <b id="ammoCount">8</b><span class="ammo-max">/ 8</span>
+        <span id="wepIcon" aria-hidden="true">
+          <svg viewBox="0 0 64 36" width="46" height="26">
+            <rect x="4" y="7" width="52" height="7" rx="1.6" fill="currentColor"/>
+            <path d="M14 14h24v5h-8l-3 4v8H15l3-12h-4z" fill="currentColor"/>
+            <path d="M31 19q6 2 5 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="48" y="14" width="8" height="3" fill="currentColor"/>
+          </svg>
+        </span>
+        <div class="ammo-txt">
+          <span class="ammo-label" id="wepLabel">COMPACT PISTOL</span>
+          <span class="ammo-nums"><b id="ammoCount">8</b><span class="ammo-max">/ 8</span></span>
+        </div>
+        <span id="wepSlot">1</span>
+        <span id="reloadTag" hidden>RELOADING…</span>
       </div>
     </div>
 
@@ -61,6 +73,8 @@
 
     <div id="prompt" hidden></div>
     <div id="toast" hidden></div>
+    <canvas id="minimap" width="164" height="164"></canvas>
+    <div id="hint">WASD Move | Mouse Look | RMB Aim | LMB Fire | R Reload | Shift Sprint | Space Jump | E Interact | Esc Pause</div>
   </div>
 
   <div id="touch">
@@ -144,6 +158,19 @@
         <input id="setRadio" type="range" min="0" max="100" step="5" value="100">
         <span id="setRadioVal" class="set-val">100%</span>
       </div>
+      <div class="set-row">
+        <label for="setSens">Mouse Sensitivity</label>
+        <input id="setSens" type="range" min="25" max="250" step="5" value="100">
+        <span id="setSensVal" class="set-val">100%</span>
+      </div>
+      <div class="set-row set-toggle">
+        <label>Graphics Quality</label>
+        <div id="setQuality" class="seg">
+          <button type="button" data-q="low">Low</button>
+          <button type="button" data-q="medium">Medium</button>
+          <button type="button" data-q="high">High</button>
+        </div>
+      </div>
       <div class="set-row set-toggle">
         <label for="setRain">Reduce Rain</label>
         <button id="setRain" type="button" role="switch" aria-checked="false" class="pill"><span></span></button>
@@ -198,12 +225,12 @@
       <p class="sub">Arjun Rathore ki kahani Nayapur ki Peepal Gali se shuru hoti hai. Pehla mission — <b>Do Parchiyan</b>: Meher se baat, garage se parchi, railway yard mein milaan, phir ek faisla.</p>
 
       <div class="controls">
-        <div class="desktop-only"><b>Move</b> WASD / Arrows · <b>Run</b> Shift · <b>Jump</b> Space · <b>Camera</b> mouse drag · <b>Reset</b> R<br><b>Gaadi</b> E = baitho / niklo · W/S = chalao · A/D = steer · Space = handbrake<br><b>Fight</b> click / F = punch · Q = block · C = dodge<br><b>Pistol</b> right-click hold = aim · click / F = fire · T = reload<br><b>Mission</b> E = baat karo / parchi / register · click = आगे · <b>Map</b> M · <b>Pause</b> P / Esc<br><b>Radio</b> B (gaadi mein) = station badlo · <b>Horn</b> H</div>
+        <div class="desktop-only"><b>Move</b> WASD / Arrows · <b>Run</b> Shift · <b>Jump</b> Space · <b>Crouch</b> C · <b>Dodge</b> V<br><b>Camera</b> click to lock mouse, then move mouse = look (drag works too) · <b>Reset</b> Backspace<br><b>Gaadi</b> E = baitho / niklo · W/S = chalao · A/D = steer · Space = handbrake · C = camera<br><b>Fight</b> click / F = punch · Q = block<br><b>Pistol</b> right-click hold = aim · click / F = fire · R or T = reload · 1 = equip · 3 = holster<br><b>Mission</b> E = baat karo / parchi / register · click = आगे · <b>Map</b> M · <b>Pause</b> P / Esc<br><b>Radio</b> B (gaadi mein) = station badlo · <b>Horn</b> H</div>
         <div class="touch-only"><b>Move</b> left stick · <b>Camera</b> right side drag · <b>Run / Jump</b> buttons<br><b>Gaadi</b> BAITHO / EXIT button · stick = chalao / mudo · BRAKE hold<br><b>Fight</b> PUNCH · BLOCK hold · DODGE<br><b>Pistol</b> AIM hold · FIRE · RELOAD<br><b>Mission</b> ACT button · dialogue card par tap · <b>Map</b> MAP · <b>Pause</b> ❚❚ · <b>Radio</b> RADIO · <b>Horn</b> HORN (gaadi mein)</div>
       </div>
 
-      <button id="btnPlay" type="button">खेलना शुरू करो ▶</button>
-      <div class="note">Low-poly, shadows off, 30 FPS target. Abhi ek hatchback aur do drivable auto-rickshaw, pedestrians, traffic, unarmed combat, ek pistol (8 rounds), police wanted system, missions "Do Parchiyan" → "Union Office" → "Warehouse Lane" → "Sai Apartments" → "Nayapur Bank" → "Hotel Surya" → "Dock Warehouse" → "Nayapur Police Post", city map, day-night cycle, barish, pause/save menu, gaadi damage aur radio stations hain; aur hathiyaar, dukaanein aur baaki missions abhi nahi.</div>
+      <button id="btnPlay" type="button">CLICK TO PLAY · खेलना शुरू करो ▶</button>
+      <div class="note">Low-poly, shadows off, 30 FPS target. Abhi ek hatchback, ek sedan aur do drivable auto-rickshaw, pedestrians, traffic, unarmed combat, ek pistol (8 rounds), police wanted system, missions "Do Parchiyan" → "Union Office" → "Warehouse Lane" → "Sai Apartments" → "Nayapur Bank" → "Hotel Surya" → "Dock Warehouse" → "Nayapur Police Post", city map, day-night cycle, barish, pause/save menu, gaadi damage aur radio stations hain; aur hathiyaar, dukaanein aur baaki missions abhi nahi.</div>
     </div>
   </div>
 

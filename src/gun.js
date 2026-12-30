@@ -47,7 +47,8 @@ function rayCircle(ox, oz, dx, dz, cx, cz, r) {
 }
 
 // Returns 'shot', 'empty' or null (not aiming / busy / cooldown).
-export function firePistol(player, world, thugs, peds, police) {
+// out (optional): { x, y, z, hit } filled with the bullet end point for impact FX.
+export function firePistol(player, world, thugs, peds, police, out) {
   const res = player.tryFire();
   if (res !== 'shot') return res;
 
@@ -66,14 +67,26 @@ export function firePistol(player, world, thugs, peds, police) {
     if (tt !== null && tt < bestT) { bestT = tt; hitPed = p; hitThug = null; }
   }
 
+  let kind = 'none';
   if (hitThug) {
     hitThug.takeHit(THUG_DMG, dx, dz);
     police.crime('shot', hitThug.x, hitThug.z, [], [], player);
+    kind = 'thug';
   } else if (hitPed) {
     hitPed.stunT = PED_STAGGER;
     hitPed.look = 0;
     hitPed.runNear = false;
     police.crime('ped', hitPed.x, hitPed.z, [hitPed], [], player);
+    kind = 'ped';
+  } else if (wall < SHOT_MAX) {
+    kind = 'wall';
+  }
+  if (out) {
+    out.hit = kind !== 'none';
+    out.kind = kind;
+    out.x = ox + dx * bestT;
+    out.y = player.y + 1.28;
+    out.z = oz + dz * bestT;
   }
   // firing itself is noticed by anyone nearby
   police.crime('shot', ox, oz, [], [], player);

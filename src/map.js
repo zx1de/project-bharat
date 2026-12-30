@@ -204,3 +204,68 @@ export class MapScreen {
     g.restore();
   }
 }
+
+// Small corner minimap: north-up local view around the player with the objective ring.
+export function drawMinimap(canvas, px, pz, rot, target) {
+  const g = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.beginPath();
+  if (g.roundRect) g.roundRect(2, 2, W - 4, H - 4, 12); else g.rect(2, 2, W - 4, H - 4);
+  g.clip();
+  g.fillStyle = 'rgba(14, 12, 11, 0.72)';
+  g.fillRect(0, 0, W, H);
+
+  const range = 24; // metres from centre to edge
+  const s = W / (range * 2);
+  const X = (x) => W / 2 + (x - px) * s;
+  const Y = (z) => H / 2 + (z - pz) * s;
+
+  // roads
+  g.fillStyle = 'rgba(152, 150, 144, 0.62)';
+  g.fillRect(X(-34), Y(-4), 68 * s, 8 * s);
+  g.fillRect(X(1), Y(4), 4.5 * s, 12 * s);
+  g.fillRect(X(-27), Y(4), 4 * s, 12 * s);
+
+  // buildings
+  g.fillStyle = 'rgba(190, 170, 132, 0.55)';
+  for (const [x0, z0, x1, z1] of BLOCKS) {
+    g.fillRect(X(x0), Y(z0), (x1 - x0) * s, (z1 - z0) * s);
+  }
+
+  // objective ring
+  if (target) {
+    const mx = X(target.x), my = Y(target.z);
+    g.strokeStyle = '#f2a03d';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(mx, my, 4.5, 0, Math.PI * 2);
+    g.stroke();
+  }
+
+  // player arrow (always centred, rotated to heading)
+  g.save();
+  g.translate(W / 2, H / 2);
+  g.rotate(Math.atan2(Math.cos(rot), Math.sin(rot)));
+  g.fillStyle = '#3f8cff';
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(8, 0);
+  g.lineTo(-5.5, -5);
+  g.lineTo(-2, 0);
+  g.lineTo(-5.5, 5);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+  g.restore();
+
+  // frame
+  g.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+  g.lineWidth = 2;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(2, 2, W - 4, H - 4, 12); else g.rect(2, 2, W - 4, H - 4);
+  g.stroke();
+}

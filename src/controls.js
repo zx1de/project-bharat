@@ -1,8 +1,8 @@
-// Unified input: keyboard + mouse drag (desktop), joystick + drag + buttons (touch).
+// Unified input: keyboard + mouse (pointer-lock look or drag fallback), touch joystick + buttons.
 export class Input {
   constructor(canvas, els) {
     this.canvas = canvas;
-    this.els = els; // { stick, knob, btnJump, btnRun, btnAct, btnPunch, btnBlock, btnDodge }
+    this.els = els; // { stick, knob, btnJump, btnRun, btnAct, btnPunch, btnBlock, btnDodge, ... }
     this.enabled = false;
 
     this.keys = new Set();
@@ -10,6 +10,8 @@ export class Input {
     this.jumpPressed = false; this.resetPressed = false;
     this.interactPressed = false;
     this.punchPressed = false; this.dodgePressed = false;
+    this.crouchPressed = false;
+    this.equipPressed = false; this.holsterPressed = false;
     this.firePressed = false; this.reloadPressed = false;
     this.mapPressed = false; this.pausePressed = false; this.radioPressed = false;
     this.hornPressed = false;
@@ -21,14 +23,69 @@ export class Input {
     this._click = null;
     this.lookDX = 0; this.lookDY = 0;
 
+    // pointer lock state
+    this.locked = false;
+    this._expectUnlock = false;
+    this.onLockLost = null;
+
     this.stick = { x: 0, y: 0, active: false, id: null };
     this.touchRun = false;
     this.lookId = null; this.lastLX = 0; this.lastLY = 0;
 
     this._bindKeyboard();
+    this._bindPointerLock();
     this._bindLook();
     this._bindStick();
     this._bindButtons();
+  }
+
+  // ---------- pointer lock ----------
+  requestLock() {
+    if (this.locked || document.pointerLockElement === this.canvas) return;
+    if (!this.canvas.requestPointerLock) return;
+    try {
+      const p = this.canvas.requestPointerLock();
+      if (p && p.catch) p.catch(() => {});
+    } catch (_) {}
+  }
+
+  exitLock() {
+    if (document.pointerLockElement !== this.canvas) return;
+    this._expectUnlock = true;
+    try { document.exitPointerLock(); } catch (_) {}
+  }
+
+  _clearHeld() {
+    this.keys.clear();
+    this.mouseAim = false;
+    this.touchAim = false;
+    this.touchBlock = false;
+    if (this.els.btnAim) this.els.btnAim.classList.remove('on');
+    this._click = null;
+    this.lookId = null;
+  }
+
+  _bindPointerLock() {
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement === this.canvas) {
+        this.locked = true;
+        this._expectUnlock = false;
+        document.body.classList.add('locked');
+        return;
+      }
+      const was = this.locked;
+      this.locked = false;
+      document.body.classList.remove('locked');
+      this._clearHeld();
+      if (was && !this._expectUnlock && this.onLockLost) this.onLockLost();
+      this._expectUnlock = false;
+    });
+    document.addEventListener('pointerlockerror', () => { this.locked = false; });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.locked || !this.enabled) return;
+      this.lookDX += e.movementX || 0;
+      this.lookDY += e.movementY || 0;
+    });
   }
 
   _bindKeyboard() {
@@ -38,42 +95,39 @@ export class Input {
       this.keys.add(e.code);
       if (!e.repeat) {
         if (e.code === 'Space') this.jumpPressed = true;
-        if (e.code === 'KeyR') this.resetPressed = true;
+        if (e.code === 'Backspace') this.resetPressed = true;
         if (e.code === 'KeyE') this.interactPressed = true;
         if (e.code === 'KeyF') {
           if (this.mouseAim || this.touchAim) this.firePressed = true;
           else this.punchPressed = true;
         }
-        if (e.code === 'KeyC') this.dodgePressed = true;
-        if (e.code === 'KeyT') this.reloadPressed = true;
+        if (e.code === 'KeyC') this.crouchPressed = true;
+        if (e.code === 'KeyV') this.dodgePressed = true;
+        if (e.code === 'KeyR' || e.code === 'KeyT') this.reloadPressed = true;
+        if (e.code === 'Digit1') this.equipPressed = true;
+        if (e.code === 'Digit3') this.holsterPressed = true;
         if (e.code === 'KeyM') this.mapPressed = true;
-        if (e.code === 'KeyP' || e.code === 'Escape') this.pausePressed = true;
+        if (e.code === 'KeyP' || (e.code === 'Escape' && !this.locked)) this.pausePressed = true;
         if (e.code === 'KeyB') this.radioPressed = true;
         if (e.code === 'KeyH') this.hornPressed = true;
       }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
-    window.addEventListener('blur', () => {
-      this.keys.clear();
-      this.mouseAim = false;
-      this.touchAim = false;
-      this.touchBlock = false;
-      if (this.els.btnAim) this.els.btnAim.classList.remove('on');
-      this._click = null;
-      this.lookId = null;
-    });
+    window.addEventListener('blur', () => this._clearHeld());
   }
 
   _bindLook() {
     const c = this.canvas;
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
-      if (e.pointerType === 'mouse' && e.button === 2) { this.mouseAim = true; return; }
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.pointerType === 'touch') document.body.classList.add('touch');
       if (e.pointerType === 'mouse') {
+        if (e.button === 2) { this.mouseAim = true; return; }
+        if (e.button !== 0) return;
         this._click = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+        if (this.locked) return; // look comes from pointer-lock mousemove
       }
+      if (e.pointerType === 'touch') document.body.classList.add('touch');
       if (this.lookId !== null) return;
       this.lookId = e.pointerId;
       this.lastLX = e.clientX; this.lastLY = e.clientY;
@@ -84,6 +138,7 @@ export class Input {
         const m = Math.hypot(e.clientX - this._click.x, e.clientY - this._click.y);
         if (m > this._click.moved) this._click.moved = m;
       }
+      if (this.locked) return;
       if (e.pointerId !== this.lookId) return;
       this.lookDX += e.clientX - this.lastLX;
       this.lookDY += e.clientY - this.lastLY;
@@ -109,6 +164,13 @@ export class Input {
     });
     window.addEventListener('pointerup', (e) => {
       if (e.pointerType === 'mouse' && e.button === 2) this.mouseAim = false;
+    });
+    window.addEventListener('mousedown', (e) => {
+      if (!this.enabled || !this.locked) return;
+      if (e.button === 2) this.mouseAim = true;
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 2) this.mouseAim = false;
     });
   }
 
@@ -258,6 +320,9 @@ export class Input {
     this.interactPressed = false;
     this.punchPressed = false;
     this.dodgePressed = false;
+    this.crouchPressed = false;
+    this.equipPressed = false;
+    this.holsterPressed = false;
     this.firePressed = false;
     this.reloadPressed = false;
     this.mapPressed = false;

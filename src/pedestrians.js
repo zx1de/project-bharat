@@ -131,19 +131,28 @@ export function buildPerson(look) {
 // Geometry: south footpath z 4..6.5 (gap at lane mouth x 1..5.5), north footpath z -6.5..-4,
 // zebra crossing x 6.43..9.25 across the main road.
 const PEOPLE = [
-  { skin: '#9a6a4a', shirt: '#e2d6b8', lower: '#d8d2c4', hair: '#1b1511', lowerType: 'pants', longKurta: true, moustache: true, scale: 1.0,
+  { skin: '#9a6a4a', shirt: '#e2d6b8', lower: '#d8d2c4', hair: '#1b1511', lowerType: 'pants', longKurta: true, moustache: true, scale: 1.0, speed: 0.9, pause: 0.45,
     route: [[-8, 5.45], [-13.5, 5.45], [-17.2, 5.45], [-22.4, 5.45]], idx: 1, dir: 1, side: -1 },
-  { skin: '#a97752', shirt: '#2f7a6d', lower: '#4a4a52', hair: '#1f1a15', lowerType: 'pants', scale: 0.98,
+  { skin: '#a97752', shirt: '#2f7a6d', lower: '#4a4a52', hair: '#1f1a15', lowerType: 'pants', scale: 0.98, speed: 1.05, pause: 0.2,
     route: [[31, 5.45], [24, 5.45], [18.2, 5.45], [13.8, 5.45], [9.5, 5.45], [5.9, 5.45]], idx: 1, dir: 1, side: 1 },
-  { skin: '#8a5c40', shirt: '#c96a3a', lower: '#3d3e46', hair: '#191410', lowerType: 'pants', moustache: true, scale: 1.01,
+  { skin: '#8a5c40', shirt: '#c96a3a', lower: '#3d3e46', hair: '#191410', lowerType: 'pants', moustache: true, scale: 1.01, speed: 1.0, pause: 0.3,
     route: [[-8.5, -5.5], [0.7, -5.5], [5.5, -5.5], [11, -5.5], [15.5, -5.5], [18.3, -5.5], [24.5, -5.5], [31, -5.5]], idx: 1, dir: 1, side: -1 },
-  { skin: '#b07c58', shirt: '#4b5c8a', lower: '#8a7a5a', hair: '#2a2622', lowerType: 'pants', scale: 1.0,
+  { skin: '#b07c58', shirt: '#4b5c8a', lower: '#8a7a5a', hair: '#2a2622', lowerType: 'pants', scale: 1.0, speed: 1.08, pause: 0.15,
     // crosses the main road at the zebra, then walks the south-east footpath
     route: [[7.2, -5.6], [7.2, -4.2], [7.2, 0], [7.2, 3.6], [7.2, 5.45], [10.5, 5.45], [14.2, 5.45], [19.5, 5.45], [25, 5.45], [31, 5.45]], idx: 1, dir: 1, side: 1 },
-  { skin: '#9d6d4d', shirt: '#7a2b55', lower: '#a83a72', hair: '#1a1310', lowerType: 'long', bun: true, dupatta: '#d9a53a', scale: 0.95,
+  { skin: '#9d6d4d', shirt: '#7a2b55', lower: '#a83a72', hair: '#1a1310', lowerType: 'long', bun: true, dupatta: '#d9a53a', scale: 0.95, speed: 0.93, pause: 0.3,
     route: [[8.5, 5.4], [8.5, 0], [8.5, -5.4], [4.8, -5.4]], idx: 1, dir: 1, side: -1 },
-  { skin: '#a06e4c', shirt: '#d9a53a', lower: '#b9822a', hair: '#231b16', lowerType: 'long', bun: true, scale: 0.95,
+  { skin: '#a06e4c', shirt: '#d9a53a', lower: '#b9822a', hair: '#231b16', lowerType: 'long', bun: true, scale: 0.95, speed: 0.9, pause: 0.35,
     route: [[-11.6, -5.5], [-14.5, -5.5], [-17.9, -5.5], [-24, -5.5], [-31, -5.5]], idx: 1, dir: 1, side: 1 },
+  // extra walkers in the expanded west / east blocks (inner footpath lanes)
+  { skin: '#a3724f', shirt: '#7a3f5c', lower: '#4a5a6a', hair: '#1a1410', lowerType: 'long', bun: true, dupatta: '#5f8a6e', scale: 0.94, speed: 0.88, pause: 0.4,
+    route: [[-32.5, 6.0], [-28, 6.0], [-24, 6.0]], idx: 1, dir: 1, side: 1 },
+  { skin: '#966848', shirt: '#c9b38a', lower: '#5a5140', hair: '#1e1813', lowerType: 'pants', longKurta: true, moustache: true, scale: 1.0, speed: 0.86, pause: 0.4,
+    route: [[-9.8, -6.0], [-5.5, -6.0], [-2.2, -6.0]], idx: 1, dir: 1, side: -1 },
+  { skin: '#a87a55', shirt: '#3c5a78', lower: '#3a3c44', hair: '#211a14', lowerType: 'pants', scale: 1.02, speed: 1.1, pause: 0.18,
+    route: [[25, -6.0], [29, -6.0], [32, -6.0]], idx: 1, dir: 1, side: 1 },
+  { skin: '#b27f5a', shirt: '#b0586a', lower: '#8a3f52', hair: '#1c1511', lowerType: 'long', bun: true, dupatta: '#e0c070', scale: 0.95, speed: 0.94, pause: 0.35,
+    route: [[22, 6.0], [26.5, 6.0], [31, 6.0]], idx: 1, dir: 1, side: -1 },
 ];
 
 // Is a walker circle (PR) at (x, z) blocked by world boxes, the car, or another walker?
@@ -203,6 +212,9 @@ class Ped {
     this.runNear = false;
     this.time = 0;
     this.umbrella = null; // rain prop, created by Pedestrians
+    this.walkSpeed = cfg.speed || 1;
+    this.pauseChance = cfg.pause ?? 0.25;
+    this.pauseT = 0;
     this.model.position.set(this.x, this.y, this.z);
   }
 }
@@ -239,6 +251,7 @@ export class Pedestrians {
     if (p.cool > 0) p.cool -= dt;
     if (p.look > 0) p.look -= dt;
     if (p.startleT > 0) p.startleT -= dt;
+    if (p.pauseT > 0) p.pauseT -= dt;
 
     const dpx = player.x - p.x, dpz = player.z - p.z;
     const pd = Math.hypot(dpx, dpz);
@@ -288,6 +301,10 @@ export class Pedestrians {
       wp = p.route[p.idx];
       ddx = wp[0] - p.x; ddz = wp[1] - p.z;
       td = Math.hypot(ddx, ddz);
+      // pause at some waypoints to look around before carrying on
+      if (p.pauseT <= 0 && p.startleT <= 0 && Math.random() < p.pauseChance) {
+        p.pauseT = 1.2 + Math.random() * 2.4;
+      }
     }
     const wantX = td > 1e-4 ? ddx / td : 0, wantZ = td > 1e-4 ? ddz / td : 0;
 
@@ -305,7 +322,8 @@ export class Pedestrians {
     let mx = 0, mz = 0;
     const steerX = startled ? p.sx : wantX;
     const steerZ = startled ? p.sz : wantZ;
-    if (startled || (p.look <= 0 && !blocked)) {
+    const paused = p.pauseT > 0 && !startled;
+    if (!paused && (startled || (p.look <= 0 && !blocked))) {
       const base = Math.atan2(steerX, steerZ);
       const angles = [0, p.side * 0.42, -p.side * 0.42, p.side * 0.85, -p.side * 0.85, p.side * 1.25, -p.side * 1.25];
       for (let k = 0; k < angles.length; k++) {
@@ -321,7 +339,7 @@ export class Pedestrians {
     }
 
     // --- move (short speed ramp, so stops look natural) ---
-    const moveSpeed = startled ? 2.5 : WALK;
+    const moveSpeed = startled ? 2.5 : WALK * p.walkSpeed;
     if (moving) { p.dirX = mx; p.dirZ = mz; }
     p.speed += ((moving ? moveSpeed : 0) - p.speed) * Math.min(1, (startled ? 11 : 8) * dt);
     if (p.speed > 0.02) {

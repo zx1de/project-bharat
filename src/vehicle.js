@@ -259,6 +259,113 @@ export function buildAuto() {
   };
 }
 
+// Four-door sedan (larger, heavier than the hatchback). Local forward = +Z.
+export const SEDAN_CIRCLES = [-1.35, 0, 1.35];
+export const SEDAN_R = 0.84;
+const SEDAN_PHYS = {
+  maxF: 10.2, maxR: 4.0, acc: 6.4, brk: 15, wb: 2.62,
+  lockLow: 0.56, lockHigh: 0.34, steerRate: 7, doorZ: 0.12,
+};
+export function buildSedan() {
+  const g = new THREE.Group();
+  const bodyMat = carPaint('#3e4f5c');
+  const trim = lam('#1c1c1f');
+  const plastic = new THREE.MeshStandardMaterial({ color: '#212124', metalness: 0.2, roughness: 0.7, envMapIntensity: 0.5 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#c8ccd1', metalness: 0.9, roughness: 0.18, envMapIntensity: 1.2 });
+  const glass = carGlass();
+  const lampF = new THREE.MeshBasicMaterial({ color: '#fff0c0' });
+  const lampR = new THREE.MeshBasicMaterial({ color: '#c4372b' });
+  const inter = lam('#1a1817'), seatMat = lam('#2a2320');
+
+  const B = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); g.add(m); return m;
+  };
+
+  // long three-box saloon body
+  const lower = extrudeProfile([
+    [-2.16, 0.34], [-2.22, 0.54], [-2.20, 0.80], [-2.04, 0.90],
+    [1.92, 0.90], [2.14, 0.80], [2.22, 0.58], [2.14, 0.34],
+  ], 1.44, bodyMat, 0.05);
+  g.add(lower);
+  const cabin = extrudeProfile([
+    [-1.68, 0.90], [-1.46, 1.42], [-1.20, 1.52], [-0.10, 1.53],
+    [0.32, 1.46], [0.76, 1.34], [0.94, 0.90],
+  ], 1.18, bodyMat, 0.045);
+  g.add(cabin);
+
+  // glass
+  const ws = B(1.04, 0.03, 0.82, glass, 0, 1.18, 0.63); ws.rotation.x = 0.735;
+  const rw = B(1.04, 0.03, 0.52, glass, 0, 1.16, -1.56); rw.rotation.x = -1.2;
+  for (const s of [-1, 1]) {
+    B(0.025, 0.34, 0.52, glass, s * 0.635, 1.19, 0.14);
+    B(0.025, 0.34, 0.58, glass, s * 0.635, 1.19, -0.66);
+    B(0.032, 0.38, 0.07, trim, s * 0.637, 1.19, -0.24);
+    B(0.032, 0.38, 0.09, trim, s * 0.637, 1.19, -1.14);
+  }
+  // wheel arches
+  const archGeo = new THREE.TorusGeometry(0.385, 0.052, 6, 16, Math.PI);
+  archGeo.rotateY(Math.PI / 2);
+  for (const [ax, az] of [[-0.7, 1.38], [0.7, 1.38], [-0.7, -1.42], [0.7, -1.42]]) {
+    const arch = new THREE.Mesh(archGeo, plastic);
+    arch.position.set(ax, 0.33, az);
+    g.add(arch);
+  }
+
+  // sills, bumpers, chrome trims
+  B(1.5, 0.14, 2.6, plastic, 0, 0.35, 0);
+  B(1.56, 0.2, 0.22, plastic, 0, 0.43, 2.14);
+  B(1.56, 0.2, 0.22, plastic, 0, 0.43, -2.16);
+  B(1.4, 0.12, 0.1, bodyMat, 0, 0.64, 2.2);
+  B(1.4, 0.12, 0.1, bodyMat, 0, 0.64, -2.22);
+  B(1.1, 0.03, 0.05, chrome, 0, 0.9, -2.22);
+  B(0.9, 0.12, 0.05, plastic, 0, 0.72, 2.22);
+  for (let i = 0; i < 3; i++) B(0.84, 0.022, 0.06, chrome, 0, 0.68 + i * 0.045, 2.225);
+  for (const s of [-1, 1]) {
+    B(0.34, 0.14, 0.06, trim, s * 0.56, 0.79, 2.15);
+    B(0.28, 0.1, 0.07, lampF, s * 0.56, 0.79, 2.16);
+    B(0.4, 0.11, 0.06, trim, s * 0.52, 0.84, -2.18);
+    B(0.34, 0.11, 0.07, lampR, s * 0.52, 0.84, -2.18);
+    B(0.04, 0.03, 0.1, trim, s * 0.78, 0.99, 0.66);
+    const mir = B(0.11, 0.1, 0.06, bodyMat, s * 0.87, 1.0, 0.64); mir.rotation.y = s * 0.25;
+    B(0.02, 0.035, 0.15, chrome, s * 0.76, 0.93, 0.14);
+    B(0.02, 0.035, 0.15, chrome, s * 0.76, 0.93, -0.62);
+    for (const dz of [0.86, -0.16, -1.2]) B(0.012, 0.5, 0.014, trim, s * 0.75, 0.63, dz);
+  }
+  const plateMat = new THREE.MeshBasicMaterial({ map: plateTexture('NP 07 C 3190') });
+  const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), plateMat);
+  pf.position.set(0, 0.5, 2.27); g.add(pf);
+  const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.11), plateMat);
+  pr.position.set(0, 0.55, -2.28); pr.rotation.y = Math.PI; g.add(pr);
+
+  // interior silhouettes
+  B(1.06, 0.04, 1.9, inter, 0, 0.92, -0.3);
+  B(1.06, 0.16, 0.3, inter, 0, 0.98, 0.58);
+  const sw = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.022, 6, 14), inter);
+  sw.position.set(-0.31, 1.06, 0.4); sw.rotation.x = 1.15; g.add(sw);
+  for (const s of [-1, 1]) {
+    const back = B(0.42, 0.46, 0.08, seatMat, s * 0.28, 1.06, -0.3); back.rotation.x = -0.16;
+    B(0.4, 0.1, 0.42, seatMat, s * 0.28, 0.91, -0.2);
+  }
+  B(0.98, 0.42, 0.08, seatMat, 0, 1.04, -1.08);
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.16, 8), chrome);
+  ex.rotation.x = Math.PI / 2; ex.position.set(0.52, 0.35, -2.24); g.add(ex);
+
+  const wheels = makeWheelSet(g, 0.33, 0.22, 0.198, [[-0.7, 1.38], [0.7, 1.38], [-0.7, -1.42], [0.7, -1.42]]);
+
+  return {
+    group: g,
+    front: [wheels[0].pivot, wheels[1].pivot],
+    spins: wheels.map((w) => w.mesh),
+    circles: SEDAN_CIRCLES,
+    radius: SEDAN_R,
+    phys: SEDAN_PHYS,
+    wheelR: 0.33,
+    halfLen: 2.15,
+    paintMat: bodyMat,
+  };
+}
+
 export const AUTO_CIRCLES = [-0.68, 0.68];
 export const AUTO_R = 0.62;
 const AUTO_PHYS = {
@@ -302,6 +409,7 @@ export class Vehicle {
     this.v = 0;
     this.steer = 0;
     this.spin = 0;
+    this.tiltX = 0; this.tiltZ = 0; this.aSm = 0;
     this.scene = scene;
 
     // damage / engine trouble (enabled for Arjun's vehicles by main)
@@ -317,7 +425,10 @@ export class Vehicle {
 
   pose() {
     this.model.position.set(this.x, this.y, this.z);
+    this.model.rotation.order = 'YXZ';
     this.model.rotation.y = this.heading;
+    this.model.rotation.x = this.tiltX || 0;
+    this.model.rotation.z = this.tiltZ || 0;
   }
 
   // local (x, z) -> world
@@ -380,6 +491,7 @@ export class Vehicle {
     const P = this.phys;
     let th = Math.max(-1, Math.min(1, ctrl.throttle));
     const st = Math.max(-1, Math.min(1, ctrl.steer));
+    const prevV = this.v;
     let v = this.v;
 
     // engine cut-out after full damage: no throttle for a few seconds, then it restarts
@@ -451,6 +563,13 @@ export class Vehicle {
     for (const w of this.spins) w.rotation.x = this.spin;
     for (const p of this.front) p.rotation.y = -this.steer;
 
+    // subtle suspension feel: pitch under acceleration/braking, roll in turns
+    const accel = dt > 0 ? (v - prevV) / dt : 0;
+    this.aSm += (accel - this.aSm) * Math.min(1, 6 * dt);
+    const tx = Math.max(-0.025, Math.min(0.025, -this.aSm * 0.0028));
+    const tz = Math.max(-0.04, Math.min(0.04, -this.steer * v * 0.011));
+    this.tiltX += (tx - this.tiltX) * Math.min(1, 7 * dt);
+    this.tiltZ += (tz - this.tiltZ) * Math.min(1, 7 * dt);
     this.pose();
   }
 

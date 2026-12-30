@@ -208,6 +208,10 @@ export class Player {
     this.fireDur = 0.16;
     this.fireT = 0;
     this.aiming = false;
+    this.equipped = true;
+    this.crouching = false;
+    this.crouchK = 0;
+    this.aimDir = null;
   }
 
   reset(spawn, world) {
@@ -222,6 +226,11 @@ export class Player {
     this.stunT = 0; this.downT = 0; this.hurtT = 0;
     this.ammo = this.magSize; this.reloadT = 0; this.fireCd = 0; this.fireT = 0;
     this.aiming = false;
+    this.equipped = true;
+    this.crouching = false;
+    this.crouchK = 0;
+    this.aimDir = null;
+    this.model.scale.y = 1;
     this.gun.visible = true;
     this.shadow.visible = true;
     this.model.rotation.x = 0;
@@ -233,6 +242,15 @@ export class Player {
   setOutfit(shirtHex, trousersHex) {
     this.shirtMat.color.set(shirtHex);
     this.trousersMat.color.set(trousersHex);
+  }
+
+  // Weapon equip / holster (keys 1 and 3)
+  setEquipped(on) {
+    this.equipped = !!on;
+    if (!this.equipped) {
+      this.aiming = false;
+      this.aimDir = null;
+    }
   }
 
   faceTo(x, z) {
@@ -248,6 +266,7 @@ export class Player {
   }
 
   startReload() {
+    if (!this.equipped) return false;
     if (this.downT > 0 || this.reloadT > 0 || this.ammo >= this.magSize) return false;
     this.reloadT = 1.1;
     return true;
@@ -255,6 +274,7 @@ export class Player {
 
   // returns 'shot', 'empty' or null (not aiming / busy)
   tryFire() {
+    if (!this.equipped) return null;
     if (!this.aiming || this.downT > 0 || this.stunT > 0 || this.dodgeT > 0) return null;
     if (this.reloadT > 0 || this.fireCd > 0) return null;
     if (this.ammo <= 0) return 'empty';
@@ -331,7 +351,7 @@ export class Player {
     }
 
     const locked = this.stunT > 0 || this.downT > 0 || this.dodgeT > 0;
-    this.aiming = !locked && this.punchT <= 0 && !!input.aimHeld;
+    this.aiming = !locked && this.equipped && this.punchT <= 0 && !!input.aimHeld;
     this.blocking = !locked && !this.aiming && this.punchT <= 0 && input.blockHeld;
 
     // --- camera-relative move input ---
@@ -356,9 +376,10 @@ export class Player {
       if (mag > 0.02) {
         const n = Math.hypot(dx, dz) || 1;
         dx /= n; dz /= n;
-        const running = input.run && !this.blocking && !this.aiming && this.punchT <= 0;
+        const running = input.run && !this.blocking && !this.aiming && this.punchT <= 0 && !this.crouching;
         let speed = (running ? this.RUN : this.WALK) * mag;
         if (this.aiming) speed *= 0.55;              // aiming: slow walk only
+        if (this.crouching) speed *= 0.55;           // crouch-walk
         if (this.punchT > 0) speed *= 0.35;
         else if (this.blocking) speed *= 0.6;
         tvx = dx * speed; tvz = dz * speed;
@@ -374,9 +395,11 @@ export class Player {
       this.vz += (tvz - this.vz) * k;
     }
 
-    // while aiming, face the camera's forward direction (crosshair line)
+    // while aiming, face the aimed direction (camera ray through the reticle)
     if (this.aiming) {
-      const aimTarget = Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
+      const aimTarget = this.aimDir
+        ? Math.atan2(this.aimDir.x, this.aimDir.z)
+        : Math.atan2(-Math.sin(camYaw), -Math.cos(camYaw));
       const adiff = Math.atan2(Math.sin(aimTarget - this.rotY), Math.cos(aimTarget - this.rotY));
       this.rotY += adiff * Math.min(1, 16 * dt);
     }
@@ -390,6 +413,7 @@ export class Player {
 
     // --- vertical: ground follow + jump ---
     const g = world.groundHeight(this.x, this.z);
+    if (input.jumpPressed && this.crouching) this.crouching = false; // jumping stands up
     if (this.grounded && input.jumpPressed && !locked && this.punchT <= 0 && !this.aiming) {
       this.vy = 6.9;
       this.grounded = false;
@@ -479,8 +503,13 @@ export class Player {
       pitch = 0.1; bob = 0;
     }
 
-    // pistol is tucked out of sight during punches, dodges and hits
-    this.gun.visible = this.downT <= 0 && this.stunT <= 0 && this.dodgeT <= 0 && this.punchT <= 0;
+    // pistol is tucked out of sight during punches, dodges and hits, or when holstered
+    this.gun.visible = this.equipped && this.downT <= 0 && this.stunT <= 0 && this.dodgeT <= 0 && this.punchT <= 0;
+
+    // crouch: lower the silhouette toward the ground
+    this.crouchK += ((this.crouching && this.grounded ? 1 : 0) - this.crouchK) * Math.min(1, 12 * dt);
+    this.model.scale.y = 1 - 0.16 * this.crouchK;
+    if (this.crouching) pitch += 0.14 * this.crouchK;
 
     this.model.rotation.x = pitch;
     this.model.rotation.z = roll;
