@@ -254,6 +254,31 @@ const REWARD8 = 850;
 const CLUE8_HI = 'अगला काम: कल शाम, बंदरगाह मालिक की हवेली — वहीं असली हिसाब छिपा है।';
 const CLUE8_EN = 'Next job: tomorrow evening, the dock owner’s mansion — the real accounts are hidden there.';
 
+// ---------- next mission: Dock Owner's Mansion ----------
+const MANSION = { x: 30.6, z: -5.78 };       // dock owner's servant at the mansion gate
+const MANSION_RING = { rx: 30.6, ry: 0.18, rz: -5.05 };
+
+const STEPS9 = [
+  { hi: 'बंदरगाह मालिक की हवेली के गेट पहुँचो — उत्तर-पूर्वी छोर', en: 'Reach the dock owner’s mansion gate at the north-east end' },
+  { hi: 'हवेली के नौकर से असली खाते का पता लो', en: 'Ask the mansion servant where the real ledger is kept' },
+];
+
+const SERVANT_LOOK = {
+  skin: '#9a6a4c', shirt: '#d9d2c0', lower: '#3f4148', hair: '#1a1512',
+  lowerType: 'pants', moustache: true, scale: 0.98,
+};
+
+const MANSION_CARDS = [
+  { sp: 'हवेली का नौकर · MANSION SERVANT', hi: 'यहाँ क्या काम है? मालिक अभी शहर में नहीं हैं — और मैं किसी अजनबी से बात नहीं करता।', en: 'What is your business here? The master is away in the city — and I don’t talk to strangers.' },
+  { sp: 'अर्जुन · ARJUN', hi: 'पुलिस चौकी से आया हूँ — बंदरगाह मालिक के खिलाफ रिपोर्ट दर्ज है। असली हिसाब कहाँ रखा है?', en: 'I come from the police post — a report is filed against the dock owner. Where is the real ledger kept?' },
+  { sp: 'हवेली का नौकर · MANSION SERVANT', hi: 'असली बही-खाता? मालिक की पुरानी बंदरगाह कोठरी में — लोहे की अलमारी में, पीछे के दरवाज़े के पास। चाबी उनके पास ही रहती है।', en: 'The real ledger? In the master’s old dock office — in an iron almirah near the back door. Only he keeps the key.' },
+  { sp: 'हवेली का नौकर · MANSION SERVANT', hi: 'यह लो, मेरी तरफ़ से कुछ मदद — और यह बात याद रखना: कल सुबह कोठरी खुली रहेगी।', en: 'Take this from my side — and remember this: tomorrow morning the office will be open.' },
+];
+
+const REWARD9 = 900;
+const CLUE9_HI = 'अगला काम: कल सुबह, पुरानी बंदरगाह कोठरी — लोहे की अलमारी में असली बही-खाता है।';
+const CLUE9_EN = 'Next job: tomorrow morning, the old dock office — the real ledger sits in the iron almirah.';
+
 export class Mission {
   constructor(scene, world, ring, showToast) {
     this.ring = ring;
@@ -316,6 +341,13 @@ export class Mission {
     this.m8pending = false;
     this.clue8Hi = '';
 
+    // next mission state (Dock Owner's Mansion)
+    this.m9active = false;
+    this.m9done = false;
+    this.m9step = 0;
+    this.m9pending = false;
+    this.clue9Hi = '';
+
     this.queue = [];
     this.qi = 0;
     this.afterQueue = null;
@@ -330,6 +362,7 @@ export class Mission {
     this._buildMission6Props(scene, world);
     this._buildMission7Props(scene, world);
     this._buildMission8Props(scene, world);
+    this._buildMission9Props(scene, world);
 
     // HUD / dialogue DOM
     this.objKicker = document.getElementById('objKicker');
@@ -622,6 +655,57 @@ export class Mission {
     g.visible = false;
     scene.add(g);
     this.policeGrp = g;
+  }
+
+  _buildMission9Props(scene, world) {
+    const g = new THREE.Group();
+    const G = 0.15;
+    const Z = -6.36;
+
+    // small mansion gate prop on the north-east footpath wall
+    const gateMat = lam('#26282c'), pillarMat = lam('#6d6658'), goldMat = lam('#b89a4e');
+    for (const px of [29.4, 31.8]) {
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.75, 0.36), pillarMat);
+      pil.position.set(px, G + 1.375, Z); g.add(pil);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.16, 0.46), lam('#5c564a'));
+      cap.position.set(px, G + 2.82, Z); g.add(cap);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), goldMat);
+      ball.position.set(px, G + 3.02, Z); g.add(ball);
+    }
+    // iron gate leaves with vertical bars
+    for (const side of [-1, 1]) {
+      const leaf = new THREE.Group();
+      const lx = 30.6 + side * 0.55;
+      for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.9, 0.04), gateMat);
+        bar.position.set(lx - 0.42 + i * 0.21, G + 0.95, Z - 0.02);
+        leaf.add(bar);
+      }
+      for (const by of [0.25, 1.85]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.05), gateMat);
+        rail.position.set(lx, G + by, Z - 0.02); leaf.add(rail);
+      }
+      g.add(leaf);
+    }
+    // name board above the gate, facing the road
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.62, 0.08), lam('#3b3630'));
+    board.position.set(30.6, G + 2.45, Z + 0.02); g.add(board);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.7, 0.52),
+      new THREE.MeshBasicMaterial({ map: signTexture('बंदरगाह मालिक की हवेली', 'DOCK OWNER’S MANSION', '#3b3630', '#e9d9a8') })
+    );
+    sign.position.set(30.6, G + 2.45, Z + 0.07);
+    g.add(sign);
+
+    // the dock owner's servant waits in front of the gate
+    const sb = buildPerson(SERVANT_LOOK);
+    sb.group.position.set(MANSION.x, world.groundHeight(MANSION.x, MANSION.z), MANSION.z);
+    sb.group.rotation.y = 0; // faces the road from the north footpath
+    g.add(sb.group);
+
+    g.visible = false;
+    scene.add(g);
+    this.mansionGrp = g;
   }
 
   _setTruckVisible(on) {
@@ -944,11 +1028,41 @@ export class Mission {
     this.clue8Hi = CLUE8_HI;
     this.render();
     this.showToast(`मिशन पूरा — ₹${REWARD8} मिले`);
+    this.m9pending = true;
     this._open([
       {
         sp: 'मिशन पूरा · NAYAPUR POLICE POST',
         hi: `पुरस्कार: ₹${REWARD8} · ${CLUE8_HI}`,
         en: `Reward: ₹${REWARD8} · ${CLUE8_EN}`,
+      },
+    ], () => this.startMission9());
+  }
+
+  // ---------- next mission: Dock Owner's Mansion ----------
+  startMission9() {
+    if (this.m9active) return;
+    this.m9pending = false;
+    this.m9active = true;
+    this.m9done = false;
+    this.m9step = 0;
+    if (this.mansionGrp) this.mansionGrp.visible = true;
+    this.render();
+  }
+
+  _finish9() {
+    this.m9done = true;
+    this.m9step = 2;
+    this.money += REWARD9;
+    this.moneyVal.textContent = String(this.money);
+    stats.missionDone();
+    this.clue9Hi = CLUE9_HI;
+    this.render();
+    this.showToast(`मिशन पूरा — ₹${REWARD9} मिले`);
+    this._open([
+      {
+        sp: 'मिशन पूरा · DOCK OWNER\'S MANSION',
+        hi: `पुरस्कार: ₹${REWARD9} · ${CLUE9_HI}`,
+        en: `Reward: ₹${REWARD9} · ${CLUE9_EN}`,
       },
     ], null);
   }
@@ -958,6 +1072,13 @@ export class Mission {
   nearestAction(player) {
     if (this.inDialog()) return null;
     const px = player.x, pz = player.z;
+    if (this.m9active) {
+      if (this.m9done || this.m9step !== 1) return null;
+      if (this._d(MANSION, px, pz) < 2.3) {
+        return { key: 'mansion', label: coarse ? 'BAAT KARO' : 'E dabao · नौकर से बात करो' };
+      }
+      return null;
+    }
     if (this.m8active) {
       if (this.m8done || this.m8step !== 1) return null;
       if (this._d(POST, px, pz) < 2.3) {
@@ -1025,6 +1146,13 @@ export class Mission {
 
   interact(player) {
     if (this.inDialog()) return;
+    if (this.m9active) {
+      if (this.m9done || this.m9step !== 1) return;
+      if (this._d(MANSION, player.x, player.z) < 2.3) {
+        this._open(MANSION_CARDS, () => this._finish9());
+      }
+      return;
+    }
     if (this.m8active) {
       if (this.m8done || this.m8step !== 1) return;
       if (this._d(POST, player.x, player.z) < 2.3) {
@@ -1101,11 +1229,14 @@ export class Mission {
     if (this.m6pending && !this.m6active) this.startMission6();
     if (this.m7pending && !this.m7active) this.startMission7();
     if (this.m8pending && !this.m8active) this.startMission8();
+    if (this.m9pending && !this.m9active) this.startMission9();
     this.render();
   }
 
   // ---------- pause menu / save support ----------
   displayName() {
+    if (this.m9done) return 'Dock Owner\'s Mansion — पूरा';
+    if (this.m9active || this.m9pending) return 'Dock Owner\'s Mansion';
     if (this.m8done) return 'Nayapur Police Post — पूरा';
     if (this.m8active || this.m8pending) return 'Nayapur Police Post';
     if (this.m7done) return 'Dock Warehouse — पूरा';
@@ -1212,8 +1343,19 @@ export class Mission {
         : m8status === 'cur' ? (STEPS8[this.m8step] ? STEPS8[this.m8step].en : 'In progress') : 'Not started yet',
     };
 
+    const m9status = this.m9done ? 'done' : (this.m9active || this.m9pending ? 'cur' : 'todo');
+    const m9 = {
+      name: 'Dock Owner\'s Mansion',
+      status: m9status,
+      hi: m9status === 'done' ? 'हवेली के नौकर ने बताया — असली बही-खाता पुरानी बंदरगाह कोठरी में है'
+        : m9status === 'cur' ? (STEPS9[this.m9step] ? STEPS9[this.m9step].hi : 'चालू') : 'अभी शुरू नहीं हुआ',
+      en: m9status === 'done' ? 'The mansion servant revealed the real ledger is in the old dock office'
+        : m9status === 'cur' ? (STEPS9[this.m9step] ? STEPS9[this.m9step].en : 'In progress') : 'Not started yet',
+    };
+
     let clue = '';
-    if (this.m8done) clue = this.clue8Hi;
+    if (this.m9done) clue = this.clue9Hi;
+    else if (this.m8done) clue = this.clue8Hi;
     else if (this.m7done) clue = this.clue7Hi;
     else if (this.m6done) clue = this.clue6Hi;
     else if (this.m5done) clue = this.clue5Hi;
@@ -1222,7 +1364,7 @@ export class Mission {
     else if (this.m2done) clue = this.clue2Hi;
     else if (this.done) clue = this.clueHi;
 
-    return { rows: [m1, m2, m3, m4, m5, m6, m7, m8], clue };
+    return { rows: [m1, m2, m3, m4, m5, m6, m7, m8, m9], clue };
   }
 
   snapshot() {
@@ -1267,6 +1409,12 @@ export class Mission {
       m8step: this.m8step,
       m8pending: this.m8pending,
       clue8Hi: this.clue8Hi,
+      m9active: this.m9active,
+      m9done: this.m9done,
+      m9step: this.m9step,
+      m9pending: this.m9pending,
+      clue9Hi: this.clue9Hi,
+      mansionVisible: this.mansionGrp.visible,
       policeVisible: this.policeGrp.visible,
       dockVisible: this.dockGrp.visible,
       hotelVisible: this.hotelGrp.visible,
@@ -1324,6 +1472,11 @@ export class Mission {
     this.m8step = Math.max(0, Math.min(2, s.m8step | 0));
     this.m8pending = !!s.m8pending;
     this.clue8Hi = s.clue8Hi || '';
+    this.m9active = !!s.m9active;
+    this.m9done = !!s.m9done;
+    this.m9step = Math.max(0, Math.min(2, s.m9step | 0));
+    this.m9pending = !!s.m9pending;
+    this.clue9Hi = s.clue9Hi || '';
     this.money = s.money | 0;
     this.moneyVal.textContent = String(this.money);
     this.receipt.visible = s.receiptVisible !== false;
@@ -1334,6 +1487,7 @@ export class Mission {
     this.hotelGrp.visible = !!s.hotelVisible || this.m6active || this.m6done;
     this.dockGrp.visible = !!s.dockVisible || this.m7active || this.m7done;
     this.policeGrp.visible = !!s.policeVisible || this.m8active || this.m8done;
+    this.mansionGrp.visible = !!s.mansionVisible || this.m9active || this.m9done;
     const truckOn = !!s.truckVisible || this.m3active || this.m3done;
     this._setTruckVisible(truckOn);
     this.bundle.visible = !!s.bundleVisible && truckOn;
@@ -1433,6 +1587,20 @@ export class Mission {
       this.m8step = 0;
       this.policeGrp.visible = true;
     }
+    if (this.m9pending && !this.m9active) {
+      this.m9pending = false;
+      this.m9active = true;
+      this.m9done = false;
+      this.m9step = 0;
+      this.mansionGrp.visible = true;
+    }
+    // saves made before Dock Owner's Mansion existed: move straight on from a finished Police Post
+    if (this.m8done && s.m9active === undefined && !this.m9active) {
+      this.m9active = true;
+      this.m9done = false;
+      this.m9step = 0;
+      this.mansionGrp.visible = true;
+    }
     this.render();
   }
 
@@ -1452,6 +1620,22 @@ export class Mission {
   }
 
   render() {
+    if (this.m9active) {
+      this.objKicker.textContent = 'मिशन · DOCK OWNER\'S MANSION';
+      const doneCount = this.m9done ? STEPS9.length : this.m9step;
+      const cur = this.m9done ? -1 : this.m9step;
+      this._renderList(STEPS9, doneCount, cur);
+      if (this.m9done) {
+        this.objTitle.textContent = 'मिशन पूरा — Dock Owner\'s Mansion';
+        this.objDist.textContent = this.clue9Hi;
+        this._distTxt = this.clue9Hi;
+      } else {
+        this.objTitle.textContent = STEPS9[this.m9step].hi;
+        this.objDist.textContent = '—';
+        this._distTxt = '';
+      }
+      return;
+    }
     if (this.m8active) {
       this.objKicker.textContent = 'मिशन · NAYAPUR POLICE POST';
       const doneCount = this.m8done ? STEPS8.length : this.m8step;
@@ -1582,6 +1766,10 @@ export class Mission {
 
   // current objective spot for the city map (null when on the choice step or between missions)
   mapTarget() {
+    if (this.m9active) {
+      if (this.m9done) return null;
+      return { x: MANSION.x, z: MANSION.z };
+    }
     if (this.m8active) {
       if (this.m8done) return null;
       return { x: POST.x, z: POST.z };
@@ -1619,7 +1807,15 @@ export class Mission {
   update(dt, player) {
     const ring = this.ring;
     let act = null;
-    if (this.m8active) {
+    if (this.m9active) {
+      if (!this.m9done) {
+        act = { rx: MANSION_RING.rx, ry: MANSION_RING.ry, rz: MANSION_RING.rz, px: MANSION.x, pz: MANSION.z };
+        if (this.m9step === 0 && this._d(MANSION, player.x, player.z) < 2.6) {
+          this.m9step = 1;
+          this.render();
+        }
+      }
+    } else if (this.m8active) {
       if (!this.m8done) {
         act = { rx: POST_RING.rx, ry: POST_RING.ry, rz: POST_RING.rz, px: POST.x, pz: POST.z };
         if (this.m8step === 0 && this._d(POST, player.x, player.z) < 2.6) {
