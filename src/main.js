@@ -739,6 +739,7 @@ function frame() {
     if (input.resetPressed) doReset();
 
     weather.update(dt);
+    player.setRaincoat((weather.rain || 0) > 0.45);
     fireworks.update(dt, dayNight.hours);
     dayNight.update(dt);
     kites.update(dt, dayNight.hours);

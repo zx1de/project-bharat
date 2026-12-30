@@ -169,6 +169,34 @@ export class Player {
     this.trousersMat = built.trousersMat;
     scene.add(this.model);
 
+    // raincoat layer: muted low-poly poncho + shoulder cover + hood (shown only in heavy rain)
+    this.raincoat = new THREE.Group();
+    const rainMat = new THREE.MeshStandardMaterial({
+      color: '#556457', roughness: 0.5, metalness: 0.05, envMapIntensity: 0.35, side: THREE.DoubleSide,
+    });
+    const rainDark = new THREE.MeshStandardMaterial({
+      color: '#3d4a40', roughness: 0.58, metalness: 0.05, envMapIntensity: 0.35, side: THREE.DoubleSide,
+    });
+    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.335, 0.5, 12, 1, true), rainMat);
+    coat.scale.z = 0.72; coat.position.y = 1.23; this.raincoat.add(coat);
+    const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.345, 0.16, 12, 1, true), rainDark);
+    shoulders.scale.z = 0.74; shoulders.position.y = 1.42; this.raincoat.add(shoulders);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.195, 0.08, 10, 1, true), rainDark);
+    collar.scale.z = 0.8; collar.position.y = 1.495; this.raincoat.add(collar);
+    const placket = box(0.05, 0.5, 0.02, rainDark); placket.position.set(0, 1.23, 0.185); this.raincoat.add(placket);
+    const hem = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.345, 0.05, 12, 1, true), rainDark);
+    hem.scale.z = 0.72; hem.position.y = 0.995; this.raincoat.add(hem);
+    // hood: top dome, back flap, side flaps and a small peak (face stays visible)
+    const hoodTop = new THREE.Mesh(new THREE.SphereGeometry(0.158, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), rainMat);
+    hoodTop.scale.set(1.02, 0.98, 1.08); hoodTop.position.set(0, 1.67, -0.012); this.raincoat.add(hoodTop);
+    const hoodBack = box(0.27, 0.24, 0.035, rainMat); hoodBack.position.set(0, 1.63, -0.105); this.raincoat.add(hoodBack);
+    for (const s of [-1, 1]) {
+      const side = box(0.035, 0.22, 0.15, rainMat); side.position.set(s * 0.112, 1.63, -0.02); this.raincoat.add(side);
+    }
+    const peak = box(0.24, 0.025, 0.12, rainDark); peak.position.set(0, 1.76, 0.115); peak.rotation.x = 0.2; this.raincoat.add(peak);
+    this.raincoat.visible = false;
+    this.model.add(this.raincoat);
+
     // contact shadow kept flat on the ground (not parented, so falls/dodges stay grounded)
     this.shadow = makeBlobShadow(0.58, 0.55);
     scene.add(this.shadow);
@@ -251,6 +279,11 @@ export class Player {
       this.aiming = false;
       this.aimDir = null;
     }
+  }
+
+  // Raincoat layer is purely visual; toggled from the rain intensity in main
+  setRaincoat(on) {
+    if (this.raincoat && this.raincoat.visible !== !!on) this.raincoat.visible = !!on;
   }
 
   faceTo(x, z) {
