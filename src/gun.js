@@ -69,7 +69,7 @@ export function firePistol(player, world, thugs, peds, police, out) {
 
   let kind = 'none';
   if (hitThug) {
-    hitThug.takeHit(THUG_DMG, dx, dz);
+    hitThug.takeHit(player.weaponDamage || THUG_DMG, dx, dz);
     police.crime('shot', hitThug.x, hitThug.z, [], [], player);
     kind = 'thug';
   } else if (hitPed) {

@@ -12,6 +12,7 @@ export class Input {
     this.punchPressed = false; this.dodgePressed = false;
     this.crouchPressed = false;
     this.equipPressed = false; this.holsterPressed = false;
+    this.weapon2Pressed = false; this.weaponCyclePressed = false;
     this.firePressed = false; this.reloadPressed = false;
     this.mapPressed = false; this.pausePressed = false; this.radioPressed = false;
     this.hornPressed = false;
@@ -105,6 +106,7 @@ export class Input {
         if (e.code === 'KeyV') this.dodgePressed = true;
         if (e.code === 'KeyR' || e.code === 'KeyT') this.reloadPressed = true;
         if (e.code === 'Digit1') this.equipPressed = true;
+        if (e.code === 'Digit2') this.weapon2Pressed = true;
         if (e.code === 'Digit3') this.holsterPressed = true;
         if (e.code === 'KeyM') this.mapPressed = true;
         if (e.code === 'KeyP' || (e.code === 'Escape' && !this.locked)) this.pausePressed = true;
@@ -267,6 +269,7 @@ export class Input {
     }
     press(this.els.btnFire, () => { this.firePressed = true; });
     press(this.els.btnReload, () => { this.reloadPressed = true; });
+    if (this.els.btnWeapon) press(this.els.btnWeapon, () => { this.weaponCyclePressed = true; });
     const blockEl = this.els.btnBlock;
     blockEl.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
@@ -323,6 +326,8 @@ export class Input {
     this.crouchPressed = false;
     this.equipPressed = false;
     this.holsterPressed = false;
+    this.weapon2Pressed = false;
+    this.weaponCyclePressed = false;
     this.firePressed = false;
     this.reloadPressed = false;
     this.mapPressed = false;

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { buildWorld } from './world.js';
-import { Player } from './player.js';
+import { Player, WEAPONS } from './player.js';
 import { Input } from './controls.js';
 import { Vehicle, buildAuto, buildSedan } from './vehicle.js';
 import { Pedestrians } from './pedestrians.js';
@@ -221,6 +221,7 @@ const input = new Input(canvas, {
   btnAim: $('btnAim'),
   btnFire: $('btnFire'),
   btnReload: $('btnReload'),
+  btnWeapon: $('btnWeapon'),
 });
 
 // Pointer lock: losing it (Esc) opens the pause menu
@@ -315,7 +316,9 @@ const starsEl = $('stars');
 const starEls = [$('star1'), $('star2'), $('star3')];
 const ammoBox = $('ammo');
 const ammoCount = $('ammoCount');
+const ammoMax = $('ammoMax');
 const wepLabel = $('wepLabel');
+const wepSlot = $('wepSlot');
 const reloadTag = $('reloadTag');
 const miniCanvas = $('minimap');
 const miniCtx = miniCanvas ? miniCanvas.getContext('2d') : null;
@@ -328,7 +331,7 @@ let lastWanted = -1;
 let lastAmmo = -1;
 let lastReloading = null;
 let lastEmpty = null;
-let lastEquipped = null;
+let lastWeaponKey = '';
 let lastVehSpeed = '';
 let lastVehDmg = -1;
 let toastTimer = 0;
@@ -378,10 +381,15 @@ function updateHud(dt) {
     lastEmpty = empty;
     ammoBox.classList.toggle('empty', empty);
   }
-  if (player.equipped !== lastEquipped) {
-    lastEquipped = player.equipped;
+  const wKey = `${player.weapon}|${player.equipped}|${player.magSize}`;
+  if (wKey !== lastWeaponKey) {
+    lastWeaponKey = wKey;
     ammoBox.classList.toggle('holstered', !player.equipped);
-    if (wepLabel) wepLabel.textContent = player.equipped ? 'COMPACT PISTOL' : 'UNARMED';
+    const w = player.weapon === 'revolver' ? WEAPONS.revolver : WEAPONS.pistol;
+    if (wepLabel) wepLabel.textContent = player.equipped ? w.name : 'UNARMED';
+    if (wepSlot) wepSlot.textContent = player.weapon === 'revolver' ? '2' : '1';
+    if (ammoMax) ammoMax.textContent = `/ ${player.magSize}`;
+    lastAmmo = -1;
   }
   if (miniCtx) {
     miniT -= dt;
@@ -718,12 +726,32 @@ function frame() {
       return;
     }
 
-    // weapon equip / holster (keys 1 and 3)
-    if ((input.equipPressed || input.holsterPressed) && mode === 'foot' && !mission.inDialog()) {
-      const want = input.equipPressed;
-      if (player.equipped !== want) {
-        player.setEquipped(want);
-        showToast(want ? 'Compact Pistol nikala' : 'Pistol holster me');
+    // weapon equip / switch / holster (1 = pistol, 2 = revolver, 3 = holster; touch WEAPON cycles)
+    if ((input.equipPressed || input.weapon2Pressed || input.holsterPressed || input.weaponCyclePressed) &&
+        mode === 'foot' && !mission.inDialog()) {
+      if (input.holsterPressed) {
+        if (player.equipped) { player.setEquipped(false); showToast('Weapon holster me'); }
+      } else if (input.weaponCyclePressed) {
+        if (!player.hasRevolver) showToast('Revolver abhi nahi hai — Sharma Store (₹350)');
+        else {
+          const next = player.weapon === 'pistol' ? 'revolver' : 'pistol';
+          player.setEquipped(true);
+          player.switchWeapon(next);
+          showToast(next === 'revolver' ? 'Desi revolver nikala' : 'Compact Pistol nikala');
+        }
+      } else if (input.weapon2Pressed) {
+        if (!player.hasRevolver) showToast('Revolver abhi nahi hai — Sharma Store (₹350)');
+        else {
+          const was = player.equipped && player.weapon === 'revolver';
+          player.setEquipped(true);
+          player.switchWeapon('revolver');
+          if (!was) showToast('Desi revolver nikala');
+        }
+      } else {
+        const was = player.equipped && player.weapon === 'pistol';
+        player.setEquipped(true);
+        player.switchWeapon('pistol');
+        if (!was) showToast('Compact Pistol nikala');
       }
     }
 
@@ -805,9 +833,9 @@ function frame() {
           if (res === 'shot') {
             gunSfx.shot();
             peds.startle(player.x, player.z, 15);
-            pitch = Math.max(0.02, Math.min(1.15, pitch - 0.012));
+            pitch = Math.max(0.02, Math.min(1.15, pitch - (player.weapon === 'revolver' ? 0.032 : 0.012)));
             player.model.updateMatrixWorld(true);
-            player.gun.getWorldPosition(_muzV);
+            player.activeGun().getWorldPosition(_muzV);
             const fs = 0.45 + Math.random() * 0.3;
             muzzleFlash.position.copy(_muzV);
             muzzleFlash.scale.set(fs, fs, fs);

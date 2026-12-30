@@ -10,6 +10,45 @@ const COL = {
   eye: 0x120c08,
 };
 
+// Weapon stats: pistol (default) and the one-time desi revolver from Sharma Store
+export const WEAPONS = {
+  pistol: { name: 'COMPACT PISTOL', mag: 8, damage: 25, fireCd: 0.32, fireDur: 0.16 },
+  revolver: { name: 'DESI REVOLVER', mag: 6, damage: 45, fireCd: 0.62, fireDur: 0.24 },
+};
+
+// Original low-poly country-made revolver (barrel along arm-local -Y, like the pistol)
+function buildRevolver() {
+  const g = new THREE.Group();
+  const steel = new THREE.MeshStandardMaterial({ color: '#3a3d42', metalness: 0.85, roughness: 0.35, envMapIntensity: 0.9 });
+  const steelDark = new THREE.MeshStandardMaterial({ color: '#23252a', metalness: 0.75, roughness: 0.45, envMapIntensity: 0.7 });
+  const wood = new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.75, metalness: 0 });
+  const B = (w, h, d, m, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(x, y, z); g.add(mesh); return mesh;
+  };
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.27, 8), steel);
+  barrel.position.set(0, -0.19, 0.034); g.add(barrel);
+  const barrelTip = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.03, 8), steelDark);
+  barrelTip.position.set(0, -0.32, 0.034); g.add(barrelTip);
+  const underBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.21, 6), steelDark);
+  underBarrel.position.set(0, -0.19, 0.004); g.add(underBarrel);
+  const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.095, 8), steel);
+  cylinder.position.set(0, -0.07, 0.028); g.add(cylinder);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const flute = new THREE.Mesh(new THREE.BoxGeometry(0.011, 0.088, 0.011), steelDark);
+    flute.position.set(Math.cos(a) * 0.052, -0.07, 0.028 + Math.sin(a) * 0.052);
+    g.add(flute);
+  }
+  B(0.046, 0.14, 0.05, steelDark, 0, 0.01, 0.02);            // frame
+  const grip = B(0.045, 0.14, 0.06, wood, 0, 0.08, -0.015); grip.rotation.x = 0.4;
+  B(0.016, 0.035, 0.02, steelDark, 0, 0.075, 0.048);         // hammer
+  B(0.012, 0.035, 0.012, steel, 0, 0.0, 0.055);              // trigger
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.006, 5, 8), steelDark);
+  guard.position.set(0, -0.02, 0.032); guard.rotation.y = Math.PI / 2; g.add(guard);
+  return g;
+}
+
 // Arjun Rathore — original hero model: smooth lathe torso, capsule limbs, detailed face.
 function buildArjun() {
   const g = new THREE.Group();
@@ -165,6 +204,10 @@ export class Player {
     this.legL = built.legL; this.legR = built.legR;
     this.armL = built.armL; this.armR = built.armR;
     this.gun = built.gun;
+    this.revolverGun = buildRevolver();
+    this.revolverGun.position.set(0, -0.63, 0.03);
+    this.revolverGun.visible = false;
+    this.armR.add(this.revolverGun);
     this.shirtMat = built.shirtMat;
     this.trousersMat = built.trousersMat;
     scene.add(this.model);
@@ -228,13 +271,18 @@ export class Player {
     this.downT = 0;
     this.hurtT = 0;
 
-    // pistol state
-    this.magSize = 8;
+    // weapon state
+    this.mags = { pistol: WEAPONS.pistol.mag, revolver: WEAPONS.revolver.mag };
+    this.hasRevolver = false;
+    this.weapon = 'pistol';
+    this.magSize = WEAPONS.pistol.mag;
     this.ammo = this.magSize;
     this.reloadT = 0;
     this.fireCd = 0;
-    this.fireDur = 0.16;
+    this.fireDur = WEAPONS.pistol.fireDur;
     this.fireT = 0;
+    this.fireCdMax = WEAPONS.pistol.fireCd;
+    this.weaponDamage = WEAPONS.pistol.damage;
     this.aiming = false;
     this.equipped = true;
     this.crouching = false;
@@ -259,7 +307,8 @@ export class Player {
     this.crouchK = 0;
     this.aimDir = null;
     this.model.scale.y = 1;
-    this.gun.visible = true;
+    this.gun.visible = this.weapon === 'pistol';
+    this.revolverGun.visible = false;
     this.shadow.visible = true;
     this.model.rotation.x = 0;
     this.model.rotation.z = 0;
@@ -284,6 +333,40 @@ export class Player {
   // Raincoat layer is purely visual; toggled from the rain intensity in main
   setRaincoat(on) {
     if (this.raincoat && this.raincoat.visible !== !!on) this.raincoat.visible = !!on;
+  }
+
+  hasWeapon(name) {
+    return name === 'pistol' || (name === 'revolver' && this.hasRevolver);
+  }
+
+  // Switch between pistol and revolver, keeping each weapon's remaining rounds
+  switchWeapon(name) {
+    if (name === this.weapon) return false;
+    if (!this.hasWeapon(name)) return false;
+    this.mags[this.weapon] = this.ammo;
+    this.weapon = name;
+    const cfg = WEAPONS[name];
+    this.magSize = cfg.mag;
+    this.weaponDamage = cfg.damage;
+    this.fireDur = cfg.fireDur;
+    this.fireCdMax = cfg.fireCd;
+    this.ammo = this.mags[name];
+    this.reloadT = 0;
+    this.fireT = 0;
+    this.fireCd = 0;
+    return true;
+  }
+
+  // One-time country-made revolver purchase at Sharma Store
+  buyRevolver() {
+    if (this.hasRevolver) return false;
+    this.hasRevolver = true;
+    this.mags.revolver = WEAPONS.revolver.mag;
+    return true;
+  }
+
+  activeGun() {
+    return this.weapon === 'revolver' ? this.revolverGun : this.gun;
   }
 
   faceTo(x, z) {
@@ -312,7 +395,7 @@ export class Player {
     if (this.reloadT > 0 || this.fireCd > 0) return null;
     if (this.ammo <= 0) return 'empty';
     this.ammo -= 1;
-    this.fireCd = 0.32;
+    this.fireCd = this.fireCdMax;
     this.fireT = this.fireDur;
     return 'shot';
   }
@@ -536,8 +619,10 @@ export class Player {
       pitch = 0.1; bob = 0;
     }
 
-    // pistol is tucked out of sight during punches, dodges and hits, or when holstered
-    this.gun.visible = this.equipped && this.downT <= 0 && this.stunT <= 0 && this.dodgeT <= 0 && this.punchT <= 0;
+    // weapon is tucked out of sight during punches, dodges and hits, or when holstered
+    const showGun = this.equipped && this.downT <= 0 && this.stunT <= 0 && this.dodgeT <= 0 && this.punchT <= 0;
+    this.gun.visible = showGun && this.weapon === 'pistol';
+    this.revolverGun.visible = showGun && this.weapon === 'revolver';
 
     // crouch: lower the silhouette toward the ground
     this.crouchK += ((this.crouching && this.grounded ? 1 : 0) - this.crouchK) * Math.min(1, 12 * dt);
